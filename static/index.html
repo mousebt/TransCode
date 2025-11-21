@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NVENC Transcoder</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <header>
+            <h1>NVENC <span class="highlight">Transcoder</span></h1>
+            <div class="status-indicator" id="connectionStatus">Disconnected</div>
+        </header>
+
+        <main>
+            <div class="drop-zone" id="dropZone">
+                <div class="icon">📁</div>
+                <p>Click to select video file</p>
+                <p class="sub-text">Supports MP4, MKV, AVI, MOV, FLV</p>
+            </div>
+
+            <!-- Video Info Panel -->
+            <div class="video-info-panel" id="videoInfoPanel" style="display: none;">
+                <h3>📊 Source Video Information</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">Codec:</span>
+                        <span class="info-value" id="infoCodec">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Resolution:</span>
+                        <span class="info-value" id="infoResolution">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Frame Rate:</span>
+                        <span class="info-value" id="infoFps">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Bitrate:</span>
+                        <span class="info-value" id="infoBitrate">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">File Size:</span>
+                        <span class="info-value" id="infoSize">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Duration:</span>
+                        <span class="info-value" id="infoDuration">-</span>
+                    </div>
+                </div>
+                <div class="warning-box" id="warningBox" style="display: none;">
+                    <span class="warning-icon">⚠️</span>
+                    <span id="warningText"></span>
+                </div>
+            </div>
+
+            <div class="settings-panel">
+                <h2>⚙️ Settings</h2>
+
+                <!-- Output Directory -->
+                <div class="control-group">
+                    <label>Output Directory</label>
+                    <div class="path-selector">
+                        <input type="text" id="outputPath" value="E:\OUTPUT" readonly>
+                        <button class="browse-btn" onclick="selectOutputDirectory()">Browse</button>
+                    </div>
+                </div>
+
+                <!-- Operation Mode -->
+                <div class="control-group">
+                    <label>Operation Mode</label>
+                    <select id="modeSelect">
+                        <option value="transcode" selected>Transcode (Re-encode)</option>
+                        <option value="split">Split (No Re-encode)</option>
+                        <option value="extract_audio">Extract Audio</option>
+                        <option value="merge_audio">Merge Audio (Replace Audio)</option>
+                        <option value="generate_subtitles">Generate Subtitles (AI)</option>
+                    </select>
+                </div>
+
+                <!-- Transcode Settings -->
+                <div id="transcodeSettings">
+                    <div class="control-group">
+                        <label>Codec</label>
+                        <select id="codecSelect">
+                            <option value="h264_nvenc" selected>H.264 (AVC) - Most Compatible</option>
+                            <option value="hevc_nvenc">H.265 (HEVC) - Better Compression</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Resolution</label>
+                        <select id="resolutionSelect">
+                            <option value="original" selected>Original (Keep Source Resolution)</option>
+                            <option value="3840x2160">4K (3840×2160)</option>
+                            <option value="2560x1440">2K (2560×1440)</option>
+                            <option value="1920x1080">1080p (1920×1080)</option>
+                            <option value="1280x720">720p (1280×720)</option>
+                            <option value="854x480">480p (854×480)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Quality (CQ) <span id="qualityValue">28</span></label>
+                        <input type="range" id="qualitySlider" min="18" max="35" value="28" step="1">
+                        <small>Lower = Better quality, Larger file | Higher = Smaller file</small>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="hwDecodeCheck" checked>
+                            Use Hardware Decoding (CUDA)
+                        </label>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="burnSubtitleCheck">
+                            Burn-in Subtitle (Embed subtitle into video)
+                        </label>
+                    </div>
+
+                    <div class="control-group" id="subtitleFileGroup" style="display: none;">
+                        <label>Subtitle File (.srt, .ass, .ssa)</label>
+                        <div class="path-selector">
+                            <input type="text" id="subtitlePath" placeholder="No subtitle file selected" readonly>
+                            <button class="browse-btn" onclick="selectSubtitleFile()">Browse</button>
+                        </div>
+                    </div>
+                    <div class="logs" id="logArea"></div>
+                </div>
+
+                <!-- Split Settings -->
+                <div id="splitSettings" style="display: none;">
+                    <div class="control-group">
+                        <label>Split Points (Click on timeline, max 4 parts)</label>
+                        <div class="timeline-info">
+                            <span id="timelineInstruction">Click to set Part 1 start</span>
+                            <button class="reset-btn" onclick="resetSplitPoints()">Reset</button>
+                        </div>
+                        <div class="timeline-container" id="timelineContainer">
+                            <div class="timeline-bar" id="timelineBar">
+                                <!-- Split markers will be added here -->
+                            </div>
+                            <div class="timeline-labels">
+                                <span>0:00</span>
+                                <span id="timelineDuration">--:--</span>
+                            </div>
+                        </div>
+                        <div class="split-segments" id="splitSegments">
+                            <!-- Segment info will be displayed here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Extract Audio Settings -->
+                <div id="extractAudioSettings" style="display: none;">
+                    <div class="control-group">
+                        <label>Audio Format</label>
+                        <select id="audioFormatSelect">
+                            <option value="mp3" selected>MP3 - Most Compatible</option>
+                            <option value="aac">AAC - Better Quality</option>
+                            <option value="wav">WAV - Lossless (Large File)</option>
+                            <option value="flac">FLAC - Lossless (Compressed)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Merge Audio Settings -->
+                <div id="mergeAudioSettings" style="display: none;">
+                    <div class="control-group">
+                        <label>Audio File to Merge</label>
+                        <div class="path-selector">
+                            <input type="text" id="mergeAudioPath" placeholder="Select audio file..." readonly>
+                            <button class="browse-btn" onclick="selectMergeAudioFile()">Browse</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Generate Subtitles Settings -->
+                <div id="generateSubtitlesSettings" style="display: none;">
+                    <div class="control-group">
+                        <label>Service Provider</label>
+                        <select id="providerSelect">
+                            <option value="openai" selected>OpenAI / Compatible Proxy</option>
+                            <option value="groq">Groq (Free Beta - Fast!)</option>
+                            <option value="aliyun">Aliyun DashScope (Paraformer)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group" id="apiKeyGroup">
+                        <label>API Key</label>
+                        <input type="password" id="apiKeyInput" placeholder="sk-...">
+                        <small id="apiKeyHelp">Required. Supports OpenAI or compatible 3rd party keys.</small>
+                    </div>
+
+                    <div class="control-group" id="baseUrlGroup">
+                        <label>API Base URL (Optional)</label>
+                        <input type="text" id="apiBaseUrlInput" placeholder="https://api.openai.com/v1">
+                        <small>For 3rd party proxy. Leave empty for default OpenAI.</small>
+                    </div>
+
+                    <div id="subtitleResultArea"
+                        style="display: none; margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;">
+                        <div class="control-group">
+                            <label>Generated Subtitles (Preview/Edit)</label>
+                            <textarea id="subtitlePreview" rows="6"
+                                style="width: 100%; background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 0.5rem; font-family: monospace; resize: vertical;"></textarea>
+                        </div>
+
+                        <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                            <button class="browse-btn" onclick="saveGeneratedSubtitle()">💾 Save .srt File</button>
+                        </div>
+
+                        <div class="control-group"
+                            style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 8px;">
+                            <label style="color: var(--primary-color); margin-bottom: 1rem;">🔥 Burn-in Options</label>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                <div>
+                                    <label>Position</label>
+                                    <select id="subPositionSelect">
+                                        <option value="bottom">Bottom (Default)</option>
+                                        <option value="top">Top</option>
+                                        <option value="center">Center</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label>Style Effect</label>
+                                    <select id="subStyleSelect">
+                                        <option value="simple">Simple Outline</option>
+                                        <option value="box">Background Box</option>
+                                        <option value="glow">Glow/Shadow</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button class="start-btn" style="width: 100%; margin-top: 1rem;"
+                                onclick="burnGeneratedSubtitle()">🔥 Burn Subtitles to Video</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard" id="dashboard" style="display: none;">
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="stats">
+                    <span id="fpsStat">FPS: 0</span>
+                    <span id="timeStat">Time: 00:00:00</span>
+                    <span id="speedStat">Speed: 0x</span>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script type="module" src="/static/js/main.js"></script>
+</body>
+
+</html>

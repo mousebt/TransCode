@@ -1,0 +1,157 @@
+    def create_transcode_frame(self):
+        frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
+        self.frames["transcode"] = frame
+        frame.grid_columnconfigure(0, weight=1)
+        
+        # Settings
+        lbl = ctk.CTkLabel(frame, text="Transcode Settings", font=ctk.CTkFont(size=18, weight="bold"))
+        lbl.grid(row=0, column=0, sticky="w", pady=(0, 20))
+        
+        # Codec Mapping
+        self.codec_map = {
+            "H.264 (NVIDIA NVENC) - Fast & Compatible": "h264_nvenc",
+            "H.265 (NVIDIA NVENC) - High Efficiency": "hevc_nvenc",
+            "H.264 (CPU) - Standard": "libx264",
+            "H.265 (CPU) - Smallest Size": "libx265",
+        }
+        
+        # Codec
+        self.codec_var = ctk.StringVar(value="H.264 (NVIDIA NVENC) - Fast & Compatible")
+        ctk.CTkLabel(frame, text="Codec:").grid(row=1, column=0, sticky="w")
+        codec_menu = ctk.CTkOptionMenu(frame, variable=self.codec_var, values=list(self.codec_map.keys()), width=250)
+        codec_menu.grid(row=1, column=1, sticky="w", padx=10, pady=10)
+        
+        # Resolution
+        self.resolution_var = ctk.StringVar(value="original")
+        ctk.CTkLabel(frame, text="Resolution:").grid(row=2, column=0, sticky="w")
+        res_menu = ctk.CTkOptionMenu(frame, variable=self.resolution_var, values=["original", "3840x2160", "2560x1440", "1920x1080", "1280x720", "854x480"])
+        res_menu.grid(row=2, column=1, sticky="w", padx=10, pady=10)
+        
+        # Control Mode (Quality vs Bitrate)
+        self.control_mode_var = ctk.StringVar(value="quality")
+        ctk.CTkLabel(frame, text="Control Mode:").grid(row=3, column=0, sticky="w")
+        
+        mode_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        mode_frame.grid(row=3, column=1, sticky="w", padx=10, pady=10)
+        ctk.CTkRadioButton(mode_frame, text="Quality (CRF/QP)", variable=self.control_mode_var, value="quality", command=self.toggle_bitrate_ui).grid(row=0, column=0, padx=(0, 10))
+        ctk.CTkRadioButton(mode_frame, text="Bitrate (kbps)", variable=self.control_mode_var, value="bitrate", command=self.toggle_bitrate_ui).grid(row=0, column=1)
+        
+        # Quality Slider
+        self.quality_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        self.quality_frame.grid(row=4, column=0, columnspan=2, sticky="ew")
+        
+        self.quality_var = ctk.IntVar(value=23)
+        ctk.CTkLabel(self.quality_frame, text="Quality (CRF):").grid(row=0, column=0, sticky="w")
+        slider = ctk.CTkSlider(self.quality_frame, from_=0, to=51, variable=self.quality_var, number_of_steps=51)
+        slider.grid(row=0, column=1, sticky="ew", padx=10, pady=10)
+        self.lbl_quality = ctk.CTkLabel(self.quality_frame, text="23")
+        self.lbl_quality.grid(row=0, column=2, padx=10)
+        slider.configure(command=lambda v: self.lbl_quality.configure(text=str(int(v))))
+        
+        # Bitrate Entry
+        self.bitrate_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        # Hidden by default
+        
+        self.bitrate_var = ctk.StringVar(value="5000")
+        ctk.CTkLabel(self.bitrate_frame, text="Target Bitrate (kbps):").grid(row=0, column=0, sticky="w")
+        self.entry_bitrate = ctk.CTkEntry(self.bitrate_frame, textvariable=self.bitrate_var, width=100)
+        self.entry_bitrate.grid(row=0, column=1, sticky="w", padx=10, pady=10)
+        self.entry_bitrate.bind("<KeyRelease>", self.check_bitrate_warning)
+        
+        self.lbl_bitrate_warning = ctk.CTkLabel(self.bitrate_frame, text="", text_color="orange")
+        self.lbl_bitrate_warning.grid(row=0, column=2, padx=10)
+        
+        # Hardware Decode
+        self.hw_decode_var = ctk.BooleanVar(value=True)
+        hw_check = ctk.CTkCheckBox(frame, text="Hardware Decode (NVIDIA)", variable=self.hw_decode_var)
+        hw_check.grid(row=5, column=0, columnspan=2, sticky="w", padx=10, pady=10)
+        
+        # Progress Section
+        self.progress_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        self.progress_frame.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(20, 0))
+        self.progress_frame.grid_columnconfigure(0, weight=1)
+        
+        self.progress_bar = ctk.CTkProgressBar(self.progress_frame)
+        self.progress_bar.grid(row=0, column=0, columnspan=4, sticky="ew", pady=(0, 10))
+        self.progress_bar.set(0)
+        
+        self.lbl_progress_percent = ctk.CTkLabel(self.progress_frame, text="0%")
+        self.lbl_progress_percent.grid(row=0, column=4, padx=10)
+        
+        self.lbl_fps = ctk.CTkLabel(self.progress_frame, text="FPS: -")
+        self.lbl_fps.grid(row=1, column=0)
+        
+        self.lbl_time = ctk.CTkLabel(self.progress_frame, text="Time: -")
+        self.lbl_time.grid(row=1, column=1)
+        
+        self.lbl_speed = ctk.CTkLabel(self.progress_frame, text="Speed: -")
+        self.lbl_speed.grid(row=1, column=2)
+        
+        # Start Button
+        self.btn_start_transcode = ctk.CTkButton(frame, text="Start Transcoding", fg_color="green", height=40, command=self.start_transcoding)
+        self.btn_start_transcode.grid(row=10, column=0, columnspan=2, sticky="ew", pady=40)
+
+    def toggle_bitrate_ui(self):
+        mode = self.control_mode_var.get()
+        if mode == "quality":
+            self.bitrate_frame.grid_forget()
+            self.quality_frame.grid(row=4, column=0, columnspan=2, sticky="ew")
+        else:
+            self.quality_frame.grid_forget()
+            self.bitrate_frame.grid(row=4, column=0, columnspan=2, sticky="ew")
+            self.check_bitrate_warning()
+
+    def check_bitrate_warning(self, event=None):
+        if not self.video_info: return
+        try:
+            target = int(self.bitrate_var.get())
+            original = self.video_info.get('bitrate_kbps', 0)
+            if original > 0 and target > original:
+                self.lbl_bitrate_warning.configure(text=f"⚠️ Warning: Target > Original ({original:.0f} kbps). File size will increase!")
+            else:
+                self.lbl_bitrate_warning.configure(text="")
+        except ValueError:
+            pass
+            
+    def update_transcode_progress(self, data):
+        percent = data.get('percent', 0) / 100
+        self.progress_bar.set(percent)
+        self.lbl_progress_percent.configure(text=f"{int(data.get('percent', 0))}%")
+        self.lbl_fps.configure(text=f"FPS: {data.get('fps', '-')}")
+        self.lbl_time.configure(text=f"Time: {data.get('time', '-')}")
+        self.lbl_speed.configure(text=f"Speed: {data.get('speed', '-')}x")
+
+    def create_split_frame(self):
+        frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
+        self.frames["split"] = frame
+        frame.grid_columnconfigure(0, weight=1)
+        
+        lbl = ctk.CTkLabel(frame, text="Video Splitter", font=ctk.CTkFont(size=18, weight="bold"))
+        lbl.grid(row=0, column=0, sticky="w", pady=(0, 10))
+        
+        # Preview Area
+        self.preview_label = ctk.CTkLabel(frame, text="No Video Loaded", width=640, height=360, fg_color="black")
+        self.preview_label.grid(row=1, column=0, pady=10)
+        
+        # Controls
+        ctrl_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        ctrl_frame.grid(row=2, column=0, pady=5)
+        
+        self.btn_play = ctk.CTkButton(ctrl_frame, text="▶ Play", width=80, command=self.toggle_play)
+        self.btn_play.grid(row=0, column=0, padx=5)
+        
+        ctk.CTkButton(ctrl_frame, text="Reset Splits", width=80, fg_color="red", command=self.reset_splits).grid(row=0, column=1, padx=5)
+        
+        # Timeline Canvas
+        self.timeline_canvas = ctk.CTkCanvas(frame, height=40, bg="#333333", highlightthickness=0)
+        self.timeline_canvas.grid(row=3, column=0, sticky="ew", padx=20, pady=10)
+        self.timeline_canvas.bind("<Button-1>", self.on_timeline_click)
+        
+        # Instructions
+        self.lbl_split_instr = ctk.CTkLabel(frame, text="Click timeline to set Part 1 Start")
+        self.lbl_split_instr.grid(row=4, column=0, pady=5)
+        
+        # Start Button
+        btn_split = ctk.CTkButton(frame, text="Start Splitting", fg_color="green", height=40, command=self.start_splitting)
+        btn_split.grid(row=10, column=0, columnspan=2, sticky="ew", pady=20)
+

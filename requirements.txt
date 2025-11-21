@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+websockets
+openai
+python-multipart
+dashscope
+opencv-python
+Pillow

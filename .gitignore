@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+
+# Project specific
+output/
+temp/
+*.log
+runlog.txt
+.gemini/
+
+# IDE
+.idea/
+.vscode/
