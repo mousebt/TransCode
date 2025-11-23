@@ -36,6 +36,9 @@ class App(ctk.CTk):
         self.total_duration = 0
         self.current_frame_pos = 0
         
+        # Merge videos list
+        self.merge_video_list = []
+        
         # Grid layout (2 columns)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -43,7 +46,7 @@ class App(ctk.CTk):
         # --- Sidebar ---
         self.sidebar_frame = ctk.CTkFrame(self, width=200, corner_radius=0)
         self.sidebar_frame.grid(row=0, column=0, sticky="nsew")
-        self.sidebar_frame.grid_rowconfigure(5, weight=1)
+        self.sidebar_frame.grid_rowconfigure(7, weight=1)
 
         self.logo_label = ctk.CTkLabel(self.sidebar_frame, text="NVENC\nTranscoder", font=ctk.CTkFont(size=24, weight="bold"))
         self.logo_label.grid(row=0, column=0, padx=20, pady=(20, 10))
@@ -59,6 +62,12 @@ class App(ctk.CTk):
         
         self.sidebar_btn_subtitle = ctk.CTkButton(self.sidebar_frame, text="🤖 AI Subtitles", command=lambda: self.show_frame("subtitle"))
         self.sidebar_btn_subtitle.grid(row=4, column=0, padx=20, pady=10)
+
+        self.sidebar_btn_gif = ctk.CTkButton(self.sidebar_frame, text="🖼️ GIF Maker", command=lambda: self.show_frame("gif"))
+        self.sidebar_btn_gif.grid(row=5, column=0, padx=20, pady=10)
+
+        self.sidebar_btn_merge = ctk.CTkButton(self.sidebar_frame, text="🔗 Merge Videos", command=lambda: self.show_frame("merge"))
+        self.sidebar_btn_merge.grid(row=6, column=0, padx=20, pady=10)
 
         # --- Main Content Area ---
         self.main_frame = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
@@ -107,6 +116,8 @@ class App(ctk.CTk):
         self.create_split_frame()
         self.create_audio_frame()
         self.create_subtitle_frame()
+        self.create_gif_frame()
+        self.create_merge_frame()
         
         self.show_frame("transcode")
 
@@ -833,6 +844,166 @@ class App(ctk.CTk):
         
         msg = f"✅ Subtitle Burn Complete!\n\n📁 Saved to:\n{self.output_dir}\n\n📄 File created:\n  • {output_filename}\n\n⏱️ Time elapsed: {duration_str}"
         self.after(0, lambda: CTkMessagebox(title="Task Complete", message=msg, icon="check"))
+
+    def create_gif_frame(self):
+        frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
+        self.frames["gif"] = frame
+        frame.grid_columnconfigure(0, weight=1)
+        
+        lbl = ctk.CTkLabel(frame, text="🖼️ GIF Maker", font=ctk.CTkFont(size=18, weight="bold"))
+        lbl.grid(row=0, column=0, sticky="w", pady=(0, 20))
+        
+        # Settings
+        settings_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        settings_frame.grid(row=1, column=0, sticky="ew", pady=10)
+        
+        ctk.CTkLabel(settings_frame, text="FPS:", font=ctk.CTkFont(size=12)).grid(row=0, column=0, sticky="w", padx=10)
+        self.gif_fps_var = ctk.StringVar(value="15")
+        ctk.CTkEntry(settings_frame, textvariable=self.gif_fps_var, width=100).grid(row=0, column=1, sticky="w", padx=10)
+        
+        ctk.CTkLabel(settings_frame, text="Width (px):", font=ctk.CTkFont(size=12)).grid(row=0, column=2, sticky="w", padx=10)
+        self.gif_width_var = ctk.StringVar(value="480")
+        ctk.CTkEntry(settings_frame, textvariable=self.gif_width_var, width=100).grid(row=0, column=3, sticky="w", padx=10)
+        
+        # Convert Button
+        ctk.CTkButton(frame, text="🚀 Convert to GIF", height=40, fg_color="purple", 
+                     font=ctk.CTkFont(size=14, weight="bold"), 
+                     command=self.start_gif_conversion).grid(row=2, column=0, sticky="ew", pady=30)
+
+    def create_merge_frame(self):
+        frame = ctk.CTkFrame(self.content_container, fg_color="transparent")
+        self.frames["merge"] = frame
+        frame.grid_columnconfigure(0, weight=1)
+        frame.grid_rowconfigure(1, weight=1)
+        
+        lbl = ctk.CTkLabel(frame, text="🔗 Video Merger", font=ctk.CTkFont(size=18, weight="bold"))
+        lbl.grid(row=0, column=0, sticky="w", pady=(0, 20))
+        
+        # Video list display
+        list_frame = ctk.CTkFrame(frame)
+        list_frame.grid(row=1, column=0, sticky="nsew", pady=10)
+        list_frame.grid_columnconfigure(0, weight=1)
+        list_frame.grid_rowconfigure(0, weight=1)
+        
+        self.merge_listbox = ctk.CTkTextbox(list_frame, height=300, font=ctk.CTkFont(family="Consolas", size=11))
+        self.merge_listbox.grid(row=0, column=0, sticky="nsew", padx=5, pady=5)
+        self.merge_listbox.insert("0.0", "No videos added\n")
+        self.merge_listbox.configure(state="disabled")
+        
+        # Control buttons
+        btn_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        btn_frame.grid(row=2, column=0, sticky="ew", pady=10)
+        
+        ctk.CTkButton(btn_frame, text="➕ Add Videos", command=self.add_videos_to_merge).grid(row=0, column=0, padx=5, sticky="ew")
+        ctk.CTkButton(btn_frame, text="🗑️ Clear List", fg_color="red", command=self.clear_merge_list).grid(row=0, column=1, padx=5, sticky="ew")
+        ctk.CTkButton(btn_frame, text="Remove Last", command=self.remove_last_video).grid(row=0, column=2, padx=5, sticky="ew")
+        
+        # Start merge button
+        ctk.CTkButton(frame, text="🔗 Start Merging", height=45, fg_color="green", 
+                     font=ctk.CTkFont(size=15, weight="bold"), 
+                     command=self.start_video_merge).grid(row=3, column=0, sticky="ew", pady=20)
+
+    # === GIF Conversion Methods ===
+    
+    def start_gif_conversion(self):
+        if not self.current_file_path:
+            CTkMessagebox(title="Error", message="Please select a video file first!", icon="cancel")
+            return
+        
+        try:
+            fps = int(self.gif_fps_var.get())
+            width = int(self.gif_width_var.get())
+        except ValueError:
+            CTkMessagebox(title="Error", message="FPS and Width must be integers!", icon="cancel")
+            return
+        
+        self.log(f"🖼️ Starting GIF conversion (FPS={fps}, Width={width})...")
+        threading.Thread(target=self._run_gif_conversion, args=(fps, width), daemon=True).start()
+    
+    def _run_gif_conversion(self, fps, width):
+        try:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            start_time = datetime.datetime.now()
+            
+            async def run():
+                async for update in self.transcoder.convert_to_gif(self.current_file_path, self.output_dir, fps=fps, width=width):
+                    if update['type'] == 'log':
+                        self.after(0, self.log, update['data'])
+            
+            loop.run_until_complete(run())
+            loop.close()
+            
+            duration = str(datetime.datetime.now() - start_time).split('.')[0]
+            msg = f"✅ GIF Conversion Complete!\n\n📁 {self.output_dir}\n⏱️ {duration}"
+            self.after(0, lambda: CTkMessagebox(title="Success", message=msg, icon="check"))
+        except Exception as e:
+            self.after(0, lambda: CTkMessagebox(title="Error", message=f"GIF conversion failed:\n{str(e)}", icon="cancel"))
+    
+    # === Video Merge Methods ===
+    
+    def add_videos_to_merge(self):
+        file_paths = filedialog.askopenfilenames(
+            title="Select Videos to Merge",
+            filetypes=[("Video files", "*.mp4 *.mkv *.avi *.mov *.flv *.wmv"), ("All files", "*.*")]
+        )
+        if file_paths:
+            for path in file_paths:
+                self.merge_video_list.append(path)
+            self.update_merge_listbox()
+            self.log(f"Added {len(file_paths)} video(s) to merge list")
+    
+    def clear_merge_list(self):
+        self.merge_video_list = []
+        self.update_merge_listbox()
+        self.log("Merge list cleared")
+    
+    def remove_last_video(self):
+        if self.merge_video_list:
+            removed = self.merge_video_list.pop()
+            self.update_merge_listbox()
+            self.log(f"Removed: {os.path.basename(removed)}")
+        else:
+            CTkMessagebox(title="Info", message="List is empty", icon="info")
+    
+    def update_merge_listbox(self):
+        self.merge_listbox.configure(state="normal")
+        self.merge_listbox.delete("0.0", "end")
+        if not self.merge_video_list:
+            self.merge_listbox.insert("0.0", "No videos added\n")
+        else:
+            for i, path in enumerate(self.merge_video_list, 1):
+                self.merge_listbox.insert("end", f"{i}. {os.path.basename(path)}\n")
+                self.merge_listbox.insert("end", f"   {path}\n\n")
+        self.merge_listbox.configure(state="disabled")
+    
+    def start_video_merge(self):
+        if len(self.merge_video_list) < 2:
+            CTkMessagebox(title="Error", message="Please add at least 2 videos to merge!", icon="cancel")
+            return
+        
+        self.log(f"🔗 Starting merge of {len(self.merge_video_list)} videos...")
+        threading.Thread(target=self._run_video_merge, daemon=True).start()
+    
+    def _run_video_merge(self):
+        try:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            start_time = datetime.datetime.now()
+            
+            async def run():
+                async for update in self.transcoder.merge_videos(self.merge_video_list, self.output_dir):
+                    if update['type'] == 'log':
+                        self.after(0, self.log, update['data'])
+            
+            loop.run_until_complete(run())
+            loop.close()
+            
+            duration = str(datetime.datetime.now() - start_time).split('.')[0]
+            msg = f"✅ Video Merge Complete!\n\n📁 {self.output_dir}\n⏱️ {duration}"
+            self.after(0, lambda: CTkMessagebox(title="Success", message=msg, icon="check"))
+        except Exception as e:
+            self.after(0, lambda: CTkMessagebox(title="Error", message=f"Video merge failed:\n{str(e)}", icon="cancel"))
 
 if __name__ == "__main__":
     app = App()

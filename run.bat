@@ -7,7 +7,7 @@ echo ========================================
 echo.
 echo [1/3] 检查依赖...
 
-pip show fastapi >nul 2>&1
+pip show customtkinter >nul 2>&1
 if %errorlevel% neq 0 (
     echo ❌ 未安装依赖，正在安装...
     pip install -r requirements.txt
@@ -32,8 +32,8 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [3/3] 启动服务器...
+echo [3/3] 启动应用程序...
 echo.
-python main.py
+python gui.py
 
 pause

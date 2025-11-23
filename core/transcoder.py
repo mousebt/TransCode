@@ -394,6 +394,122 @@ class Transcoder:
             
         yield {"type": "complete", "data": f"Audio merged to {os.path.basename(output_path)}"}
 
+    async def normalize_audio(self, input_path, output_directory):
+        """Normalize audio loudness using EBU R128 standard."""
+        basename = os.path.basename(input_path)
+        name, ext = os.path.splitext(basename)
+        output_path = os.path.join(output_directory, f"{name}_normalized{ext}")
+        
+        # Check if input is video or audio
+        # If video, we copy video stream and filter audio
+        # If audio, we just filter audio
+        
+        # Simple heuristic: assume video if not common audio ext
+        is_audio = ext.lower() in ['.mp3', '.wav', '.aac', '.flac', '.m4a']
+        
+        cmd = ['ffmpeg', '-y', '-i', input_path]
+        
+        if not is_audio:
+            cmd.extend(['-c:v', 'copy']) # Copy video stream
+        
+        cmd.extend(['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', output_path])
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
+            yield update
+            
+        yield {"type": "complete", "data": f"Audio normalized to {os.path.basename(output_path)}"}
+
+    async def convert_to_gif(self, input_path, output_directory, fps=15, width=480):
+        """Convert video to optimized GIF."""
+        basename = os.path.basename(input_path)
+        name, _ = os.path.splitext(basename)
+        output_path = os.path.join(output_directory, f"{name}.gif")
+        
+        # Complex filter for high quality GIF
+        # [0:v] fps=15,scale=480:-1:flags=lanczos,split [a][b];[a] palettegen [p];[b][p] paletteuse
+        filter_complex = f"fps={fps},scale={width}:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-i', input_path,
+            '-vf', filter_complex,
+            '-loop', '0',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
+            yield update
+            
+        yield {"type": "complete", "data": f"GIF created at {os.path.basename(output_path)}"}
+
+    async def merge_videos(self, input_paths, output_directory):
+        """Merge multiple videos into one."""
+        if not input_paths: return
+        
+        # Use the first file name as base
+        basename = os.path.basename(input_paths[0])
+        name, ext = os.path.splitext(basename)
+        output_path = os.path.join(output_directory, f"{name}_merged{ext}")
+        
+        # Create a temporary file list for ffmpeg concat demuxer
+        list_file = os.path.join(output_directory, "merge_list.txt")
+        with open(list_file, "w", encoding="utf-8") as f:
+            for path in input_paths:
+                # Escape path for ffmpeg concat file
+                safe_path = path.replace("'", "'\\''")
+                f.write(f"file '{safe_path}'\n")
+        
+        # Try concat demuxer (fast, requires same format)
+        cmd = [
+            'ffmpeg', '-y',
+            '-f', 'concat',
+            '-safe', '0',
+            '-i', list_file,
+            '-c', 'copy',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        # Calculate total duration for progress
+        total_duration = 0
+        for path in input_paths:
+            total_duration += await self.get_video_duration(path)
+            
+        async for update in self._run_ffmpeg_with_progress(cmd, total_duration):
+            yield update
+            
+        # Clean up list file
+        if os.path.exists(list_file):
+            os.remove(list_file)
+            
+        yield {"type": "complete", "data": f"Videos merged to {os.path.basename(output_path)}"}
+
+    def _json_to_srt(self, transcript_json):
+        """Convert Whisper verbose_json output to SRT format."""
+        segments = transcript_json.segments
+        srt_content = ""
+        
+        def format_time(seconds):
+            hours = int(seconds // 3600)
+            minutes = int((seconds % 3600) // 60)
+            secs = int(seconds % 60)
+            millis = int((seconds - int(seconds)) * 1000)
+            return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+        for i, segment in enumerate(segments, start=1):
+            start_time = format_time(segment.start)
+            end_time = format_time(segment.end)
+            text = segment.text.strip()
+            
+            srt_content += f"{i}\n{start_time} --> {end_time}\n{text}\n\n"
+            
+        return srt_content
+
     async def generate_subtitles(self, video_path, api_key, provider="openai"):
         """Generate subtitles using AI (OpenAI Whisper or Groq)."""
         yield {"type": "log", "data": "Extracting audio for transcription..."}
@@ -441,8 +557,9 @@ class Transcoder:
                     transcript = client.audio.transcriptions.create(
                         model="whisper-large-v3",
                         file=audio_file,
-                        response_format="srt"
+                        response_format="verbose_json"
                     )
+                    transcript = self._json_to_srt(transcript)
             
             # Clean up temp file
             if os.path.exists(temp_audio):

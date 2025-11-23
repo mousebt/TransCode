@@ -1,21 +1,22 @@
 # NVENC Video Transcoder
 
-一个基于 **FastAPI + WebSocket + FFmpeg NVENC** 的现代化视频转码工具。
+一个基于 **Python + CustomTkinter + FFmpeg NVENC** 的现代化视频转码工具。
 
 ## ✨ 特性
 
 - 🚀 **GPU 加速**: 利用 NVIDIA NVENC 硬件编码器，转码速度极快
-- 🎨 **现代化界面**: 毛玻璃效果、深色主题、实时进度显示
-- 📊 **实时反馈**: WebSocket 实时推送转码进度、FPS、速度
+- 🎨 **现代化界面**: 基于 CustomTkinter 的深色主题 GUI
+- 📊 **实时反馈**: 实时显示转码进度、FPS、速度
 - 🔧 **灵活配置**: 支持多种预设 (P1-P7)，平衡速度与质量
-- 💻 **混合开发**: Python 后端 + Web 前端，轻量且强大
+- ✂️ **视频分割**: 支持无损视频分割
+- 🎵 **音频工具**: 支持音频提取和替换
+- 🤖 **AI 字幕**: 集成 OpenAI/Groq API 自动生成字幕
 
 ## 🛠️ 技术栈
 
-- **后端**: Python 3.8+, FastAPI, Uvicorn
-- **前端**: HTML5, CSS3, Vanilla JavaScript
+- **界面**: Python CustomTkinter
 - **核心**: FFmpeg (with NVENC support)
-- **通信**: WebSocket
+- **AI**: OpenAI API (用于字幕生成)
 
 ## 📋 系统要求
 
@@ -53,31 +54,29 @@ run.bat
 
 **方式 B: 手动启动**
 ```bash
-python main.py
+python gui.py
 ```
-然后在浏览器打开 `http://127.0.0.1:8000`
 
 ## 📖 使用说明
 
-1. 启动应用后，浏览器会自动打开
-2. 点击拖拽区域，选择要转码的视频文件
-3. 在设置面板选择预设 (P1=最快, P4=平衡, P7=最高质量)
-4. 点击 "Start Transcoding" 开始转码
-5. 实时查看进度条、FPS、转码速度
-6. 完成后，输出文件将保存在原文件同目录，文件名后缀 `_nvenc`
+1. 启动应用后，会出现图形界面
+2. 点击 "Select Video File" 选择要转码的视频文件
+3. 在左侧菜单切换不同功能：
+   - **Transcode**: 视频转码，支持 H.264/H.265，调整质量和预设
+   - **Split**: 视频分割，在时间轴上点击设置分割点
+   - **Audio Tools**: 提取音频或替换视频音频
+   - **AI Subtitles**: 输入 API Key 生成字幕并烧录
+4. 点击底部的开始按钮执行任务
+5. 完成后，输出文件将保存在指定的输出目录 (默认 `E:\OUTPUT`)
 
 ## 🎯 项目结构
 
 ```
 TranscoderByNvda/
-├── main.py                 # FastAPI 服务器入口
+├── gui.py                  # GUI 入口
 ├── core/
 │   ├── __init__.py
 │   └── transcoder.py       # FFmpeg 封装逻辑
-├── static/
-│   ├── index.html          # 前端页面
-│   ├── style.css           # 样式表
-│   └── script.js           # 前端逻辑
 ├── requirements.txt        # Python 依赖
 ├── run.bat                 # 启动脚本
 ├── TODO.md                 # 开发计划
@@ -113,5 +112,5 @@ MIT License - 自用工具，随意修改。
 ## 🙏 致谢
 
 - [FFmpeg](https://ffmpeg.org/)
-- [FastAPI](https://fastapi.tiangolo.com/)
+- [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter)
 - [NVIDIA Video Codec SDK](https://developer.nvidia.com/nvidia-video-codec-sdk)
