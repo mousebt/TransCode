@@ -182,8 +182,8 @@ class BatchProcessor:
                     resolution=task.config.get('resolution', 'original'),
                     hw_decode=task.config.get('hw_decode', True)
                 )
-            elif task.operation in ["视频分割", "音频分割"]:
-                # 视频/音频分割逻辑
+            elif task.operation == "视频分割":
+                # 视频分割逻辑
                 # 注意：split_video_custom 需要输出目录而不是文件路径
                 output_dir = os.path.dirname(task.output_path)
                 generator = self.transcoder.split_video_custom(
@@ -191,35 +191,19 @@ class BatchProcessor:
                     output_dir,
                     task.config.get('segments', [])
                 )
-            elif task.operation == "视频合并":
-                generator = self.transcoder.merge_videos(
-                    task.config.get('files', []),  # 修复：使用正确的键名
-                    task.output_path,
-                    reencode=task.config.get('reencode', False)
-                )
-            elif task.operation == "视频裁剪":
-                generator = self.transcoder.crop_video(
-                    task.input_path,
-                    task.output_path,
-                    task.config.get('x'),
-                    task.config.get('y'),
-                    task.config.get('width'),
-                    task.config.get('height')
-                )
-            elif task.operation == "视频旋转":
-                generator = self.transcoder.rotate_video(
-                    task.input_path,
-                    task.output_path,
-                    task.config.get('mode')
-                )
+
             elif task.operation == "添加水印":
                 generator = self.transcoder.add_watermark(
                     task.input_path,
                     task.output_path,
-                    task.config.get('watermark_path'),
-                    task.config.get('position'),
-                    task.config.get('opacity', 0.5),
-                    task.config.get('scale', 1.0)
+                    watermark_path=task.config.get('watermark_path'),
+                    position=task.config.get('position'),
+                    opacity=task.config.get('opacity', 0.5),
+                    scale=task.config.get('scale', 1.0),
+                    text=task.config.get('text'),
+                    font=task.config.get('font'),
+                    font_size=task.config.get('font_size'),
+                    font_color=task.config.get('font_color')
                 )
             elif task.operation == "音频提取":
                 generator = self.transcoder.extract_audio(
@@ -256,14 +240,10 @@ class BatchProcessor:
                 generator = self.transcoder.video_snapshot(
                     task.input_path,
                     task.output_path,
-                    task.config.get('time', 0)
-                )
-            elif task.operation == "批量截图":
-                generator = self.transcoder.batch_snapshot(
-                    task.input_path,
-                    os.path.dirname(task.output_path),
-                    task.config.get('mode'),
-                    task.config.get('value')
+                    task.config.get('start_time', 0),
+                    task.config.get('end_time'),
+                    task.config.get('interval', 1),
+                    task.config.get('unit', "秒")
                 )
             elif task.operation == "图片序列转视频":
                 generator = self.transcoder.images_to_video(
@@ -299,6 +279,17 @@ class BatchProcessor:
                         task.progress = update['data'].get('percent', 0)
                         if self.on_task_progress:
                             self.on_task_progress(task, update['data'])
+                    elif update['type'] == 'log':
+                        # 处理日志消息 - 通过 progress 回调传递
+                        if self.on_task_progress:
+                            self.on_task_progress(task, {'log': update['data']})
+                    elif update['type'] == 'error':
+                        # 处理错误消息
+                        task.status = TaskStatus.FAILED
+                        task.error_message = update['data']
+                        if self.on_task_error:
+                            self.on_task_error(task, update['data'])
+                        break  # 遇到错误就停止处理
                     elif update['type'] == 'complete':
                         task.status = TaskStatus.COMPLETED
                         task.progress = 100

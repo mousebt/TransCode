@@ -16,13 +16,13 @@ class WatermarkFeature:
         """显示配置对话框"""
         config_window = ctk.CTkToplevel(self.app)
         config_window.title("配置添加水印任务")
-        config_window.geometry("600x550")
+        config_window.geometry("600x700")
         
         # 居中显示
         config_window.update_idletasks()
         x = self.app.winfo_x() + (self.app.winfo_width() - 600) // 2
-        y = self.app.winfo_y() + (self.app.winfo_height() - 550) // 2
-        config_window.geometry(f"600x550+{x}+{y}")
+        y = self.app.winfo_y() + (self.app.winfo_height() - 700) // 2
+        config_window.geometry(f"600x700+{x}+{y}")
         config_window.transient(self.app)
         config_window.grab_set()
         
@@ -87,10 +87,28 @@ class WatermarkFeature:
         text_frame = ctk.CTkFrame(config_window, fg_color="transparent")
         text_frame.pack(pady=5)
         
-        ctk.CTkLabel(text_frame, text="水印文字:").pack(side="left", padx=5)
-        text_entry = ctk.CTkEntry(text_frame, width=300)
+        ctk.CTkLabel(text_frame, text="水印文字:").grid(row=0, column=0, padx=5, pady=5, sticky="e")
+        text_entry = ctk.CTkEntry(text_frame, width=200)
         text_entry.insert(0, "Copyright © 2025")
-        text_entry.pack(side="left", padx=5)
+        text_entry.grid(row=0, column=1, padx=5, pady=5, sticky="w")
+        
+        # 字体设置
+        ctk.CTkLabel(text_frame, text="字体:").grid(row=1, column=0, padx=5, pady=5, sticky="e")
+        font_var = ctk.StringVar(value="Microsoft YaHei")
+        font_combo = ctk.CTkComboBox(text_frame, values=["Microsoft YaHei", "SimHei", "Arial", "Times New Roman"], variable=font_var, width=200)
+        font_combo.grid(row=1, column=1, padx=5, pady=5, sticky="w")
+        
+        # 字号设置
+        ctk.CTkLabel(text_frame, text="字号:").grid(row=2, column=0, padx=5, pady=5, sticky="e")
+        size_var = ctk.StringVar(value="36")
+        size_entry = ctk.CTkEntry(text_frame, textvariable=size_var, width=100)
+        size_entry.grid(row=2, column=1, padx=5, pady=5, sticky="w")
+        
+        # 颜色设置
+        ctk.CTkLabel(text_frame, text="颜色:").grid(row=3, column=0, padx=5, pady=5, sticky="e")
+        color_var = ctk.StringVar(value="white")
+        color_combo = ctk.CTkComboBox(text_frame, values=["white", "black", "red", "yellow", "blue", "green"], variable=color_var, width=100)
+        color_combo.grid(row=3, column=1, padx=5, pady=5, sticky="w")
         
         # 位置选择
         ctk.CTkLabel(config_window, text="水印位置:", font=ctk.CTkFont(size=14, weight="bold")).pack(pady=(10, 5))
@@ -148,10 +166,13 @@ class WatermarkFeature:
             }
             
             if wm_type == "image":
-                config["watermark_path"] = selected_image[0]  # 使用正确的键名
+                config["watermark_path"] = selected_image[0]
                 desc = f"图片水印-{position_var.get()}"
             else:
                 config["text"] = text_entry.get()
+                config["font"] = font_var.get()
+                config["font_size"] = size_var.get()
+                config["font_color"] = color_var.get()
                 desc = f"文字水印-{position_var.get()}"
             
             self.app.create_task_item(

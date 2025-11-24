@@ -181,7 +181,11 @@ class SplitFeature:
             self.video_info = info
             self.duration = info['duration']
             
-            info_text = f"{os.path.basename(self.selected_file)} | {info['width']}x{info['height']} | {self.format_time(self.duration)}"
+            basename = os.path.basename(self.selected_file)
+            if len(basename) > 40:
+                basename = basename[:37] + "..."
+            
+            info_text = f"{basename} | {info['width']}x{info['height']} | {self.format_time(self.duration)}"
             self.file_info_label.configure(text=info_text)
             self.end_time_label.configure(text=self.format_time(self.duration))
             

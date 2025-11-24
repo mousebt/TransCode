@@ -41,7 +41,6 @@ class OperationPanel(ctk.CTkFrame):
                 "operations": [
                     ("视频转GIF", "视频转GIF"),
                     ("视频截图", "视频截图"),
-                    ("批量截图", "批量截图"),
                     ("图片序列转视频", "图片序列转视频"),
                 ]
             },
@@ -215,10 +214,7 @@ class OperationPanel(ctk.CTkFrame):
                 from features.image.snapshot import VideoSnapshotFeature
                 feature = VideoSnapshotFeature(self.main_window)
                 feature.show_config_dialog()
-            elif operation == "批量截图":
-                from features.image.batch_snapshot import BatchSnapshotFeature
-                feature = BatchSnapshotFeature(self.main_window)
-                feature.show_config_dialog()
+
             elif operation == "图片序列转视频":
                 from features.image.img2video import ImgToVideoFeature
                 feature = ImgToVideoFeature(self.main_window)

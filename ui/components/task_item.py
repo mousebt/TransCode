@@ -9,7 +9,7 @@ class TaskItem(ctk.CTkFrame):
     """任务项类"""
     
     def __init__(self, parent, file_path, operation, config, description, task_id=None, on_delete=None):
-        super().__init__(parent, fg_color="#1e1e1e", height=60)  # 增加高度
+        super().__init__(parent, fg_color="#1e1e1e", height=80)  # 增加高度以适应2行文本
         
         self.file_path = file_path
         self.operation = operation
@@ -37,7 +37,7 @@ class TaskItem(ctk.CTkFrame):
         info_frame.grid(row=0, column=1, rowspan=2, sticky="nsew", padx=10, pady=3)
         info_frame.grid_columnconfigure(1, weight=1)  # 进度条列可扩展
         
-        # 第一行：文件名（支持换行） + 进度条（填满剩余）
+        # 第一行：文件名（支持换行，最多2行）
         filename = os.path.basename(self.file_path)
         file_label = ctk.CTkLabel(
             info_frame,
@@ -46,24 +46,29 @@ class TaskItem(ctk.CTkFrame):
             anchor="w",
             width=200,  # 固定宽度
             wraplength=200,  # 超过200px自动换行
-            justify="left"
+            justify="left",
+            height=32  # 固定高度，约2行（每行16px）
         )
-        file_label.grid(row=0, column=0, sticky="w", pady=(5, 0))  # 增加上边距
+        file_label.grid(row=0, column=0, sticky="nw", pady=(5, 0))  # 使用nw对齐
         
         # 进度条（填满剩余空间）
         self.progress_bar = ctk.CTkProgressBar(info_frame, height=16)
-        self.progress_bar.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=(5, 0))  # 增加上边距
+        self.progress_bar.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=(5, 0))
         self.progress_bar.set(0)
         
-        # 第二行：视频信息（左） + 百分比和转码信息（右）
+        # 第二行：视频信息（左，支持换行，最多2行）
         self.video_info_label = ctk.CTkLabel(
             info_frame,
             text=f"{self.operation} - {self.description}",
             font=ctk.CTkFont(size=9),
             text_color="gray",
-            anchor="w"
+            anchor="w",
+            width=200,  # 固定宽度
+            wraplength=200,  # 超过200px自动换行
+            justify="left",
+            height=24  # 固定高度，约2行（每行12px）
         )
-        self.video_info_label.grid(row=1, column=0, sticky="w", pady=(0, 0))  # 减小上边距
+        self.video_info_label.grid(row=1, column=0, sticky="nw", pady=(0, 0))  # 减小上边距
         
         # 右侧容器：百分比 + 转码信息
         right_info = ctk.CTkFrame(info_frame, fg_color="transparent")

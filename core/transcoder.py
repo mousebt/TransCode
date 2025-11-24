@@ -310,11 +310,23 @@ class Transcoder:
         segments: list of dicts with 'start' and 'end' keys (in seconds)
         Yields progress updates.
         """
+        import hashlib
         # Get base filename
         basename = os.path.basename(input_path)
         name, ext = os.path.splitext(basename)
         
+        # Handle long filenames (Windows path limit is 260 chars)
+        if len(name) > 50:
+            name_hash = hashlib.md5(name.encode('utf-8')).hexdigest()[:8]
+            original_name = name
+            name = f"{name[:50]}_{name_hash}"
+            yield {"type": "log", "data": f"⚠️ Filename too long, shortened from '{original_name}' to '{name}'"}
+        
         num_segments = len(segments)
+        
+        # Ensure output directory exists
+        os.makedirs(output_directory, exist_ok=True)
+        yield {"type": "log", "data": f"Output directory: {output_directory}"}
         
         for i, segment in enumerate(segments):
             start_time = segment['start']
@@ -332,8 +344,12 @@ class Transcoder:
                 output_path
             ]
             
+            
             yield {"type": "log", "data": f"Creating Part {i+1}: {start_time:.2f}s to {end_time:.2f}s"}
-            print(f"Executing: {' '.join(cmd)}")
+            
+            cmd_str = ' '.join(cmd)
+            yield {"type": "log", "data": f"Executing: {cmd_str}"}
+            print(f"Executing: {cmd_str}")
             
             process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -356,7 +372,11 @@ class Transcoder:
                     }
                 }
             else:
-                yield {"type": "error", "data": f"Failed to create Part {i+1}"}
+                stderr = await process.stderr.read()
+                error_msg = stderr.decode('utf-8', errors='ignore')
+                # Show the LAST 500 characters which usually contain the actual error
+                yield {"type": "log", "data": f"FFmpeg error (last 500 chars): ...{error_msg[-500:]}"}
+                yield {"type": "error", "data": f"Failed to create Part {i+1}: {error_msg[:200]}"}
                 return
         
         yield {"type": "complete", "data": f"Successfully created {num_segments} custom segments."}
@@ -570,31 +590,102 @@ class Transcoder:
             yield update
         yield {"type": "complete", "data": f"Video rotated to {os.path.basename(output_path)}"}
 
-    async def add_watermark(self, input_path, output_path, watermark_path, position, opacity=0.5, scale=1.0):
-        """Add watermark to video."""
-        # Position mapping
-        overlay_coords = "10:10" # default tl
-        if position == "tr": overlay_coords = "W-w-10:10"
-        elif position == "bl": overlay_coords = "10:H-h-10"
-        elif position == "br": overlay_coords = "W-w-10:H-h-10"
-        elif position == "center": overlay_coords = "(W-w)/2:(H-h)/2"
+    async def add_watermark(self, input_path, output_path, watermark_path=None, position="br", opacity=0.5, scale=1.0, text=None, font="Microsoft YaHei", font_size=36, font_color="white"):
+        """Add watermark (image or text) to video."""
         
-        # Complex filter: scale watermark -> set opacity -> overlay
-        # [1:v]scale=iw*scale:-1,format=rgba,colorchannelmixer=aa=opacity[wm];[0:v][wm]overlay=coords
+        filter_complex = ""
         
-        filter_complex = f"[1:v]scale=iw*{scale}:-1,format=rgba,colorchannelmixer=aa={opacity}[wm];[0:v][wm]overlay={overlay_coords}"
-        
-        cmd = [
-            'ffmpeg', '-y',
-            '-hwaccel', 'cuda',
-            '-i', input_path,
-            '-i', watermark_path,
-            '-filter_complex', filter_complex,
-            '-c:v', 'h264_nvenc',
-            '-preset', 'p4',
-            '-c:a', 'copy',
-            output_path
-        ]
+        if watermark_path:
+            # Image Watermark
+            # Position mapping for overlay
+            overlay_coords = "10:10" # default tl
+            if position == "tr": overlay_coords = "W-w-10:10"
+            elif position == "bl": overlay_coords = "10:H-h-10"
+            elif position == "br": overlay_coords = "W-w-10:H-h-10"
+            elif position == "center": overlay_coords = "(W-w)/2:(H-h)/2"
+            
+            # [1:v]scale=iw*scale:-1,format=rgba,colorchannelmixer=aa=opacity[wm];[0:v][wm]overlay=coords
+            filter_complex = f"[1:v]scale=iw*{scale}:-1,format=rgba,colorchannelmixer=aa={opacity}[wm];[0:v][wm]overlay={overlay_coords}"
+            
+            cmd = [
+                'ffmpeg', '-y',
+                '-hwaccel', 'cuda',
+                '-i', input_path,
+                '-i', watermark_path,
+                '-filter_complex', filter_complex,
+                '-c:v', 'h264_nvenc',
+                '-preset', 'p4',
+                '-c:a', 'copy',
+                output_path
+            ]
+            
+        elif text:
+            # Text Watermark
+            # Font mapping (Windows)
+            font_map = {
+                "Microsoft YaHei": "msyh.ttc",
+                "SimHei": "simhei.ttf",
+                "Arial": "arial.ttf",
+                "Times New Roman": "times.ttf"
+            }
+            font_file = os.path.join("C:\\Windows\\Fonts", font_map.get(font, "msyh.ttc"))
+            
+            # Check if font exists, fallback to arial if not
+            if not os.path.exists(font_file):
+                font_file = os.path.join("C:\\Windows\\Fonts", "arial.ttf")
+                if not os.path.exists(font_file):
+                     # Last resort: try generic sans-serif (ffmpeg might find it) or just warn
+                     yield {"type": "log", "data": f"⚠️ Font file not found: {font_file}. Using default."}
+                     # Let ffmpeg try to find it via fontconfig if configured, or fail gracefully
+            
+            # Fix path for FFmpeg: replace backslashes with forward slashes
+            # Fix path for FFmpeg: replace backslashes with forward slashes
+            font_file = font_file.replace("\\", "/")
+            # Escape colon in drive letter (e.g. C:/ -> C\:/) just in case, though quotes usually handle it
+            font_file = font_file.replace(":", "\\:")
+            
+            # Position mapping for drawtext
+            # x, y expressions
+            x_expr = "10"
+            y_expr = "10"
+            
+            if position == "tl":
+                x_expr = "10"
+                y_expr = "10"
+            elif position == "tr":
+                x_expr = "w-tw-10"
+                y_expr = "10"
+            elif position == "bl":
+                x_expr = "10"
+                y_expr = "h-th-10"
+            elif position == "br":
+                x_expr = "w-tw-10"
+                y_expr = "h-th-10"
+            elif position == "center":
+                x_expr = "(w-tw)/2"
+                y_expr = "(h-th)/2"
+            
+            # Escape text for drawtext
+            # : and \ need escaping
+            safe_text = text.replace(":", "\\:").replace("'", "'")
+            
+            # drawtext filter
+            # alpha for opacity
+            drawtext = f"drawtext=fontfile='{font_file}':text='{safe_text}':fontsize={font_size}:fontcolor={font_color}@{opacity}:x={x_expr}:y={y_expr}"
+            
+            cmd = [
+                'ffmpeg', '-y',
+                '-hwaccel', 'cuda',
+                '-i', input_path,
+                '-vf', drawtext,
+                '-c:v', 'h264_nvenc',
+                '-preset', 'p4',
+                '-c:a', 'copy',
+                output_path
+            ]
+        else:
+            yield {"type": "error", "data": "No watermark image or text provided"}
+            return
         
         print(f"Executing: {' '.join(cmd)}")
         async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
@@ -890,14 +981,22 @@ class Transcoder:
 
     async def split_media_segments_v2(self, input_path, output_path, segments):
         """Split media into segments."""
-        print(f"DEBUG: split_media_segments_v2 called with {len(segments)} segments")
-        output_dir = os.path.dirname(output_path)
+        import hashlib
+        
+        yield {"type": "log", "data": f"DEBUG: split_media_segments_v2 called with {len(segments)} segments"}
+        split_dir = os.path.dirname(output_path)
         base_name = os.path.splitext(os.path.basename(input_path))[0]
         ext = os.path.splitext(input_path)[1]
         
-        # Ensure output directory exists
-        split_dir = os.path.join(output_dir, f"{base_name}_split")
+        # Handle long filenames (Windows path limit is 260 chars)
+        if len(base_name) > 50:
+            name_hash = hashlib.md5(base_name.encode('utf-8')).hexdigest()[:8]
+            original_name = base_name
+            base_name = f"{base_name[:50]}_{name_hash}"
+            yield {"type": "log", "data": f"⚠️ Filename too long, shortened from '{original_name}' to '{base_name}'"}
+        
         os.makedirs(split_dir, exist_ok=True)
+        yield {"type": "log", "data": f"Output directory: {split_dir}"}
         
         total_segments = len(segments)
         
@@ -919,7 +1018,8 @@ class Transcoder:
                 output_file
             ]
             
-            print(f"Executing (copy): {' '.join(cmd)}")
+            cmd_str = ' '.join(cmd)
+            yield {"type": "log", "data": f"Executing (copy): {cmd_str}"}
             
             process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -931,8 +1031,11 @@ class Transcoder:
             await process.wait()
             
             if process.returncode != 0:
-                # Fallback: Re-encode (slower, but handles format mismatches)
-                print(f"Stream copy failed (code {process.returncode}), trying re-encode...")
+                # Fallback: Re-encode
+                stderr = await process.stderr.read()
+                error_msg = stderr.decode('utf-8', errors='ignore')
+                yield {"type": "log", "data": f"Stream copy failed (code {process.returncode}), trying re-encode..."}
+                yield {"type": "log", "data": f"Error: {error_msg[:200]}"}
                 
                 cmd = [
                     'ffmpeg', '-y',
@@ -943,7 +1046,8 @@ class Transcoder:
                     output_file
                 ]
                 
-                print(f"Executing (re-encode): {' '.join(cmd)}")
+                cmd_str = ' '.join(cmd)
+                yield {"type": "log", "data": f"Executing (re-encode): {cmd_str}"}
                 
                 process = await asyncio.create_subprocess_exec(
                     *cmd,
@@ -956,11 +1060,89 @@ class Transcoder:
             
             if process.returncode != 0:
                 stderr = await process.stderr.read()
-                yield {"type": "error", "data": f"Failed to split segment {i+1}: {stderr.decode()}"}
+                error_msg = stderr.decode('utf-8', errors='ignore')
+                yield {"type": "error", "data": f"Failed to split segment {i+1}: {error_msg}"}
             else:
-                yield {"type": "log", "data": f"Segment {i+1} created: {output_file}"}
+                yield {"type": "log", "data": f"✅ Segment {i+1} created: {os.path.basename(output_file)}"}
                 
             percent = ((i + 1) / total_segments) * 100
             yield {"type": "progress", "data": {"percent": percent}}
             
         yield {"type": "complete", "data": f"Split into {total_segments} segments"}
+
+    async def video_to_gif(self, input_path, output_path, fps=15, width=480):
+        """Convert video to GIF with high quality palette."""
+        
+        # [0:v] fps=15,scale=480:-1:flags=lanczos,split [a][b];[a] palettegen [p];[b][p] paletteuse
+        filter_complex = f"[0:v] fps={fps},scale={width}:-1:flags=lanczos,split [a][b];[a] palettegen [p];[b][p] paletteuse"
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-i', input_path,
+            '-filter_complex', filter_complex,
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        # GIF generation can be slow, so we use get_video_duration for progress
+        duration = await self.get_video_duration(input_path)
+        
+        async for update in self._run_ffmpeg_with_progress(cmd, duration):
+            yield update
+            
+        yield {"type": "complete", "data": f"GIF created: {os.path.basename(output_path)}"}
+
+    async def video_snapshot(self, input_path, output_path, start_time=0, end_time=None, interval=1, unit="秒"):
+        """Take snapshots from video at intervals (seconds or frames)."""
+        
+        # Create output directory based on output_path (which might be a file path)
+        # If output_path ends with extension, strip it and use as folder name
+        output_dir = os.path.splitext(output_path)[0] + "_snapshots"
+        os.makedirs(output_dir, exist_ok=True)
+        
+        yield {"type": "log", "data": f"Output directory: {output_dir}"}
+        
+        # Output filename pattern
+        output_pattern = os.path.join(output_dir, "img_%03d.jpg")
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-ss', str(start_time)
+        ]
+        
+        if end_time and end_time > start_time:
+            cmd.extend(['-to', str(end_time)])
+            
+        cmd.extend(['-i', input_path])
+        
+        if unit == "帧":
+            # Select every Nth frame: select=not(mod(n\,N))
+            # Escape comma for filter: mod(n,N) -> mod(n\,N)
+            # Note: n starts from 0 (first frame)
+            select_filter = f"select=not(mod(n\,{int(interval)}))"
+            cmd.extend([
+                '-vf', select_filter,
+                '-vsync', 'vfr'
+            ])
+        else:
+            # Default: seconds
+            if interval <= 0: interval = 1
+            fps = 1.0 / interval
+            cmd.extend(['-vf', f'fps={fps}'])
+            
+        cmd.extend([
+            '-q:v', '2',  # High quality jpg
+            output_pattern
+        ])
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        # Calculate duration for progress
+        total_duration = (end_time if end_time else await self.get_video_duration(input_path)) - start_time
+        if total_duration <= 0: total_duration = 1
+        
+        async for update in self._run_ffmpeg_with_progress(cmd, total_duration):
+            yield update
+            
+        yield {"type": "complete", "data": f"Snapshots saved to {output_dir}"}
