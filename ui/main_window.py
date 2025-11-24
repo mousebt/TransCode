@@ -196,16 +196,21 @@ class MainWindow(ctk.CTk):
             if task_item.task_id == task.id:
                 task_item.set_status("running")
                 break
+        # 更新统计
+        self.task_panel.update_statistics()
     
     def on_task_progress(self, task, progress_data):
         """任务进度回调"""
-        # 更新进度条
+        # 更新对应 TaskItem 的进度
         percent = progress_data.get('percent', 0)
         speed = progress_data.get('speed', '-')
         fps = progress_data.get('fps', '-')
         time_str = progress_data.get('time', '-')
         
-        self.task_panel.update_progress(percent, speed, fps, time_str)
+        for task_item in self.task_panel.task_items:
+            if task_item.task_id == task.id:
+                task_item.update_progress(percent, speed, fps, time_str)
+                break
     
     def on_task_complete(self, task):
         """任务完成回调"""
@@ -215,6 +220,8 @@ class MainWindow(ctk.CTk):
             if task_item.task_id == task.id:
                 task_item.set_status("completed")
                 break
+        # 更新统计
+        self.task_panel.update_statistics()
     
     def on_task_error(self, task, error):
         """任务错误回调"""
@@ -224,6 +231,8 @@ class MainWindow(ctk.CTk):
             if task_item.task_id == task.id:
                 task_item.set_status("failed")
                 break
+        # 更新统计
+        self.task_panel.update_statistics()
     
     def on_all_complete(self, stats):
         """所有任务完成回调"""

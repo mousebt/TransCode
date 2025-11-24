@@ -69,8 +69,8 @@ class TaskPanel(ctk.CTkFrame):
         self.task_items = []
     
     def create_task_detail_section(self):
-        """创建任务详情区域"""
-        section = ctk.CTkFrame(self, fg_color="#2b2b2b", height=150)
+        """创建任务统计区域"""
+        section = ctk.CTkFrame(self, fg_color="#2b2b2b", height=80)
         section.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         section.grid_propagate(False)
         section.grid_columnconfigure(0, weight=1)
@@ -78,41 +78,31 @@ class TaskPanel(ctk.CTkFrame):
         # 标题
         title = ctk.CTkLabel(
             section,
-            text="📊 当前任务详情",
+            text="📊 任务统计",
             font=ctk.CTkFont(size=14, weight="bold")
         )
         title.grid(row=0, column=0, sticky="w", padx=15, pady=(10, 5))
         
-        # 详情内容
-        detail_frame = ctk.CTkFrame(section, fg_color="#1e1e1e")
-        detail_frame.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
-        detail_frame.grid_columnconfigure(0, weight=1)
-        
-        self.current_task_label = ctk.CTkLabel(
-            detail_frame,
-            text="当前任务: 无",
-            font=ctk.CTkFont(size=12),
-            anchor="w"
-        )
-        self.current_task_label.grid(row=0, column=0, sticky="w", padx=10, pady=5)
-        
-        # 进度条
-        self.progress_bar = ctk.CTkProgressBar(detail_frame)
-        self.progress_bar.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
-        self.progress_bar.set(0)
-        
         # 统计信息
-        stats_frame = ctk.CTkFrame(detail_frame, fg_color="transparent")
-        stats_frame.grid(row=2, column=0, sticky="ew", padx=10, pady=5)
+        stats_frame = ctk.CTkFrame(section, fg_color="#1e1e1e")
+        stats_frame.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
+        stats_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
         
-        self.speed_label = ctk.CTkLabel(stats_frame, text="速度: -", font=ctk.CTkFont(size=11))
-        self.speed_label.pack(side="left", padx=10)
+        # 总任务数
+        self.total_label = ctk.CTkLabel(stats_frame, text="总计: 0", font=ctk.CTkFont(size=11))
+        self.total_label.grid(row=0, column=0, padx=10, pady=8)
         
-        self.fps_label = ctk.CTkLabel(stats_frame, text="FPS: -", font=ctk.CTkFont(size=11))
-        self.fps_label.pack(side="left", padx=10)
+        # 待处理
+        self.pending_label = ctk.CTkLabel(stats_frame, text="待处理: 0", font=ctk.CTkFont(size=11), text_color="gray")
+        self.pending_label.grid(row=0, column=1, padx=10, pady=8)
         
-        self.time_label = ctk.CTkLabel(stats_frame, text="时间: -", font=ctk.CTkFont(size=11))
-        self.time_label.pack(side="left", padx=10)
+        # 处理中
+        self.running_label = ctk.CTkLabel(stats_frame, text="处理中: 0", font=ctk.CTkFont(size=11), text_color="blue")
+        self.running_label.grid(row=0, column=2, padx=10, pady=8)
+        
+        # 已完成
+        self.completed_label = ctk.CTkLabel(stats_frame, text="已完成: 0", font=ctk.CTkFont(size=11), text_color="green")
+        self.completed_label.grid(row=0, column=3, padx=10, pady=8)
     
     def create_log_section(self):
         """创建日志输出区域"""
@@ -177,6 +167,9 @@ class TaskPanel(ctk.CTkFrame):
         task_item.grid(sticky="ew", pady=5)
         
         self.task_items.append(task_item)
+        
+        # 更新统计信息
+        self.update_statistics()
     
     def generate_output_path(self, file_path, operation, config):
         """生成输出文件路径"""
@@ -217,13 +210,14 @@ class TaskPanel(ctk.CTkFrame):
             )
             self.empty_label.grid(row=0, column=0, pady=50)
     
-    def update_progress(self, progress, speed=None, fps=None, time=None):
-        """更新进度"""
-        self.progress_bar.set(progress / 100)
+    def update_statistics(self):
+        """更新任务统计信息"""
+        total = len(self.task_items)
+        pending = sum(1 for item in self.task_items if item.status == "pending")
+        running = sum(1 for item in self.task_items if item.status == "running")
+        completed = sum(1 for item in self.task_items if item.status == "completed")
         
-        if speed:
-            self.speed_label.configure(text=f"速度: {speed}")
-        if fps:
-            self.fps_label.configure(text=f"FPS: {fps}")
-        if time:
-            self.time_label.configure(text=f"时间: {time}")
+        self.total_label.configure(text=f"总计: {total}")
+        self.pending_label.configure(text=f"待处理: {pending}")
+        self.running_label.configure(text=f"处理中: {running}")
+        self.completed_label.configure(text=f"已完成: {completed}")
