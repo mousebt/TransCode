@@ -346,12 +346,8 @@ class Transcoder:
         
         yield {"type": "complete", "data": f"Successfully created {num_segments} custom segments."}
 
-    async def extract_audio(self, input_path, output_directory, audio_format):
+    async def extract_audio(self, input_path, output_path, audio_format):
         """Extract audio from video."""
-        basename = os.path.basename(input_path)
-        name, _ = os.path.splitext(basename)
-        output_path = os.path.join(output_directory, f"{name}.{audio_format}")
-        
         cmd = [
             'ffmpeg', '-y',
             '-i', input_path,
@@ -370,12 +366,8 @@ class Transcoder:
             
         yield {"type": "complete", "data": f"Audio extracted to {os.path.basename(output_path)}"}
 
-    async def merge_audio(self, video_path, audio_path, output_directory):
+    async def merge_audio(self, video_path, audio_path, output_path):
         """Merge video with new audio (replace original audio)."""
-        basename = os.path.basename(video_path)
-        name, ext = os.path.splitext(basename)
-        output_path = os.path.join(output_directory, f"{name}_merged{ext}")
-        
         cmd = [
             'ffmpeg', '-y',
             '-i', video_path,
@@ -394,17 +386,14 @@ class Transcoder:
             
         yield {"type": "complete", "data": f"Audio merged to {os.path.basename(output_path)}"}
 
-    async def normalize_audio(self, input_path, output_directory):
+    async def normalize_audio(self, input_path, output_path):
         """Normalize audio loudness using EBU R128 standard."""
-        basename = os.path.basename(input_path)
-        name, ext = os.path.splitext(basename)
-        output_path = os.path.join(output_directory, f"{name}_normalized{ext}")
-        
         # Check if input is video or audio
         # If video, we copy video stream and filter audio
         # If audio, we just filter audio
         
         # Simple heuristic: assume video if not common audio ext
+        _, ext = os.path.splitext(input_path)
         is_audio = ext.lower() in ['.mp3', '.wav', '.aac', '.flac', '.m4a']
         
         cmd = ['ffmpeg', '-y', '-i', input_path]
