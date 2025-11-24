@@ -1,4 +1,3 @@
-# Python
 __pycache__/
 *.pyc
 *.pyo
@@ -7,14 +6,15 @@ __pycache__/
 env/
 venv/
 .env
-
-# Project specific
-output/
-temp/
-*.log
-runlog.txt
-.gemini/
-
-# IDE
-.idea/
+.venv
+env.bak/
+venv.bak/
 .vscode/
+.idea/
+*.log
+backup/
+
+tmp/
+output/
+E:/OUTPUT/
+config.json

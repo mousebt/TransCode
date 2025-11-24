@@ -1,0 +1,56 @@
+{
+    "高质量 1080p (H.265)": {
+        "codec": "H.265 (NVIDIA NVENC) - High Efficiency",
+        "resolution": "1920x1080",
+        "control_mode": "quality",
+        "quality": 20,
+        "bitrate": 5000,
+        "hw_decode": true,
+        "description": "高质量1080p输出，使用H.265编码，文件较小"
+    },
+    "快速转码 (H.264)": {
+        "codec": "H.264 (NVIDIA NVENC) - Fast & Compatible",
+        "resolution": "original",
+        "control_mode": "quality",
+        "quality": 23,
+        "bitrate": 5000,
+        "hw_decode": true,
+        "description": "快速转码，保持原始分辨率，兼容性好"
+    },
+    "高压缩 720p": {
+        "codec": "H.265 (NVIDIA NVENC) - High Efficiency",
+        "resolution": "1280x720",
+        "control_mode": "quality",
+        "quality": 28,
+        "bitrate": 2000,
+        "hw_decode": true,
+        "description": "高压缩比，适合网络分享，文件小"
+    },
+    "最佳质量 (无损)": {
+        "codec": "H.264 (NVIDIA NVENC) - Fast & Compatible",
+        "resolution": "original",
+        "control_mode": "quality",
+        "quality": 18,
+        "bitrate": 10000,
+        "hw_decode": true,
+        "description": "接近无损质量，文件较大"
+    },
+    "4K 高质量": {
+        "codec": "H.265 (NVIDIA NVENC) - High Efficiency",
+        "resolution": "3840x2160",
+        "control_mode": "quality",
+        "quality": 22,
+        "bitrate": 15000,
+        "hw_decode": true,
+        "description": "4K超高清输出"
+    },
+    "移动设备优化": {
+        "codec": "H.264 (NVIDIA NVENC) - Fast & Compatible",
+        "resolution": "1280x720",
+        "control_mode": "bitrate",
+        "quality": 23,
+        "bitrate": 2500,
+        "hw_decode": true,
+        "description": "适合手机平板观看，兼容性好"
+    }
+}

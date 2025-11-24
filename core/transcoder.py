@@ -429,7 +429,7 @@ class Transcoder:
         
         # Complex filter for high quality GIF
         # [0:v] fps=15,scale=480:-1:flags=lanczos,split [a][b];[a] palettegen [p];[b][p] paletteuse
-        filter_complex = f"fps={fps},scale={width}:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
+        filter_complex = f"fps={fps},scale={width}:-1:flags=lanczos,format=rgb24,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
         
         cmd = [
             'ffmpeg', '-y',
@@ -446,32 +446,29 @@ class Transcoder:
             
         yield {"type": "complete", "data": f"GIF created at {os.path.basename(output_path)}"}
 
-    async def merge_videos(self, input_paths, output_directory):
+    async def merge_videos(self, input_paths, output_path, reencode=False):
         """Merge multiple videos into one."""
         if not input_paths: return
         
-        # Use the first file name as base
-        basename = os.path.basename(input_paths[0])
-        name, ext = os.path.splitext(basename)
-        output_path = os.path.join(output_directory, f"{name}_merged{ext}")
-        
         # Create a temporary file list for ffmpeg concat demuxer
-        list_file = os.path.join(output_directory, "merge_list.txt")
+        output_dir = os.path.dirname(output_path)
+        list_file = os.path.join(output_dir, "merge_list.txt")
         with open(list_file, "w", encoding="utf-8") as f:
             for path in input_paths:
                 # Escape path for ffmpeg concat file
                 safe_path = path.replace("'", "'\\''")
                 f.write(f"file '{safe_path}'\n")
         
-        # Try concat demuxer (fast, requires same format)
-        cmd = [
-            'ffmpeg', '-y',
-            '-f', 'concat',
-            '-safe', '0',
-            '-i', list_file,
-            '-c', 'copy',
-            output_path
-        ]
+        cmd = ['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', list_file]
+        
+        if reencode:
+            # Re-encode using NVENC
+            cmd.extend(['-c:v', 'h264_nvenc', '-preset', 'p4', '-c:a', 'aac'])
+        else:
+            # Copy streams (fast, requires same format)
+            cmd.extend(['-c', 'copy'])
+            
+        cmd.append(output_path)
         
         print(f"Executing: {' '.join(cmd)}")
         
@@ -488,6 +485,82 @@ class Transcoder:
             os.remove(list_file)
             
         yield {"type": "complete", "data": f"Videos merged to {os.path.basename(output_path)}"}
+
+    async def crop_video(self, input_path, output_path, x, y, width, height):
+        """Crop video."""
+        cmd = [
+            'ffmpeg', '-y',
+            '-hwaccel', 'cuda',
+            '-i', input_path,
+            '-vf', f'crop={width}:{height}:{x}:{y}',
+            '-c:v', 'h264_nvenc',
+            '-preset', 'p4',
+            '-c:a', 'copy',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
+            yield update
+        yield {"type": "complete", "data": f"Video cropped to {os.path.basename(output_path)}"}
+
+    async def rotate_video(self, input_path, output_path, mode):
+        """Rotate video."""
+        # mode: "90_cw", "90_ccw", "180"
+        transpose = ""
+        if mode == "90_cw":
+            transpose = "transpose=1"
+        elif mode == "90_ccw":
+            transpose = "transpose=2"
+        elif mode == "180":
+            transpose = "transpose=2,transpose=2"
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-hwaccel', 'cuda',
+            '-i', input_path,
+            '-vf', transpose,
+            '-c:v', 'h264_nvenc',
+            '-preset', 'p4',
+            '-c:a', 'copy',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
+            yield update
+        yield {"type": "complete", "data": f"Video rotated to {os.path.basename(output_path)}"}
+
+    async def add_watermark(self, input_path, output_path, watermark_path, position, opacity=0.5, scale=1.0):
+        """Add watermark to video."""
+        # Position mapping
+        overlay_coords = "10:10" # default tl
+        if position == "tr": overlay_coords = "W-w-10:10"
+        elif position == "bl": overlay_coords = "10:H-h-10"
+        elif position == "br": overlay_coords = "W-w-10:H-h-10"
+        elif position == "center": overlay_coords = "(W-w)/2:(H-h)/2"
+        
+        # Complex filter: scale watermark -> set opacity -> overlay
+        # [1:v]scale=iw*scale:-1,format=rgba,colorchannelmixer=aa=opacity[wm];[0:v][wm]overlay=coords
+        
+        filter_complex = f"[1:v]scale=iw*{scale}:-1,format=rgba,colorchannelmixer=aa={opacity}[wm];[0:v][wm]overlay={overlay_coords}"
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-hwaccel', 'cuda',
+            '-i', input_path,
+            '-i', watermark_path,
+            '-filter_complex', filter_complex,
+            '-c:v', 'h264_nvenc',
+            '-preset', 'p4',
+            '-c:a', 'copy',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
+            yield update
+        yield {"type": "complete", "data": f"Watermark added to {os.path.basename(output_path)}"}
 
     def _json_to_srt(self, transcript_json):
         """Convert Whisper verbose_json output to SRT format."""
@@ -571,3 +644,207 @@ class Transcoder:
             yield {"type": "error", "data": str(e)}
             if os.path.exists(temp_audio):
                 os.remove(temp_audio)
+
+    async def video_snapshot(self, input_path, output_path, time_pos):
+        """Take a snapshot at specific time."""
+        cmd = [
+            'ffmpeg', '-y',
+            '-ss', str(time_pos),
+            '-i', input_path,
+            '-frames:v', '1',
+            '-q:v', '2',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        await process.wait()
+        
+        if process.returncode == 0:
+            yield {"type": "complete", "data": f"Snapshot saved to {os.path.basename(output_path)}"}
+        else:
+            yield {"type": "error", "data": "Snapshot failed"}
+
+    async def batch_snapshot(self, input_path, output_dir, mode, value):
+        """Batch take snapshots."""
+        duration = await self.get_video_duration(input_path)
+        basename = os.path.basename(input_path)
+        name, _ = os.path.splitext(basename)
+        
+        # Calculate timestamps
+        timestamps = []
+        if mode == "interval":
+            interval = float(value)
+            t = 0
+            while t < duration:
+                timestamps.append(t)
+                t += interval
+        elif mode == "count":
+            count = int(value)
+            if count > 0:
+                interval = duration / count
+                for i in range(count):
+                    timestamps.append(i * interval)
+        
+        total = len(timestamps)
+        for i, t in enumerate(timestamps):
+            output_path = os.path.join(output_dir, f"{name}_{i+1:03d}.jpg")
+            
+            cmd = [
+                'ffmpeg', '-y',
+                '-ss', str(t),
+                '-i', input_path,
+                '-frames:v', '1',
+                '-q:v', '2',
+                output_path
+            ]
+            
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            await process.wait()
+            
+            percent = ((i + 1) / total) * 100
+            yield {
+                "type": "progress",
+                "data": {
+                    "percent": percent,
+                    "fps": "N/A",
+                    "time": f"{i+1}/{total}",
+                    "speed": "N/A",
+                    "log": f"Snapshot {i+1} taken"
+                }
+            }
+            
+        yield {"type": "complete", "data": f"Taken {total} snapshots"}
+
+    async def images_to_video(self, input_dir, output_path, fps=30, ext="jpg"):
+        """Convert image sequence to video."""
+        # Assume images are named sequentially or use glob
+        # ffmpeg -framerate 30 -pattern_type glob -i '*.jpg' ...
+        # Windows doesn't support glob pattern type well in ffmpeg builds usually.
+        # Better to rename images or use %03d if they are already numbered.
+        # For simplicity, we'll try to use sequence pattern if possible, or just all files.
+        
+        # Let's assume the user has a folder of images. We need to rename them to a sequence for ffmpeg
+        # or use a file list. File list is safer.
+        
+        files = sorted([f for f in os.listdir(input_dir) if f.lower().endswith(f".{ext}")])
+        if not files:
+            yield {"type": "error", "data": "No images found"}
+            return
+            
+        list_file = os.path.join(input_dir, "images_list.txt")
+        with open(list_file, "w", encoding="utf-8") as f:
+            for file in files:
+                f.write(f"file '{file}'\n")
+                f.write(f"duration {1/fps}\n")
+        
+        # Duplicate last image to hold the last frame
+        with open(list_file, "a", encoding="utf-8") as f:
+             f.write(f"file '{files[-1]}'\n")
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-f', 'concat',
+            '-safe', '0',
+            '-i', list_file,
+            '-c:v', 'h264_nvenc',
+            '-preset', 'p4',
+            '-pix_fmt', 'yuv420p',
+            output_path
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        # Duration is roughly number of images / fps
+        duration = len(files) / fps
+        
+        async for update in self._run_ffmpeg_with_progress(cmd, duration):
+            yield update
+            
+        if os.path.exists(list_file):
+            os.remove(list_file)
+            
+        yield {"type": "complete", "data": f"Video created at {os.path.basename(output_path)}"}
+
+    async def extract_subtitle(self, input_path, output_path):
+        """Extract subtitles from video."""
+        # Check for subtitle streams
+        cmd_probe = [
+            'ffprobe', '-v', 'error', 
+            '-select_streams', 's', 
+            '-show_entries', 'stream=index:stream_tags=language', 
+            '-of', 'csv=p=0', 
+            input_path
+        ]
+        
+        process = await asyncio.create_subprocess_exec(
+            *cmd_probe,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        stdout, _ = await process.communicate()
+        
+        if not stdout:
+            yield {"type": "error", "data": "No subtitle streams found"}
+            return
+            
+        # Extract the first subtitle stream to SRT
+        # output_path should end with .srt
+        basename = os.path.basename(input_path)
+        name, _ = os.path.splitext(basename)
+        final_output = os.path.join(os.path.dirname(output_path), f"{name}.srt")
+        
+        cmd = [
+            'ffmpeg', '-y',
+            '-i', input_path,
+            '-map', '0:s:0',
+            final_output
+        ]
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        await process.wait()
+        
+        if process.returncode == 0:
+            yield {"type": "complete", "data": f"Subtitle extracted to {os.path.basename(final_output)}"}
+        else:
+            yield {"type": "error", "data": "Subtitle extraction failed"}
+
+    async def embed_subtitle(self, input_path, output_path, subtitle_path, mode="burn"):
+        """Embed subtitle (burn or soft)."""
+        cmd = ['ffmpeg', '-y', '-hwaccel', 'cuda', '-i', input_path]
+        
+        if mode == "burn":
+            # Hardcode (burn)
+            # Escape path
+            sub_path_escaped = subtitle_path.replace('\\', '/').replace(':', '\\:')
+            cmd.extend(['-vf', f"subtitles='{sub_path_escaped}'"])
+            cmd.extend(['-c:v', 'h264_nvenc', '-preset', 'p4', '-c:a', 'copy'])
+        else:
+            # Softcode (mux)
+            cmd.extend(['-i', subtitle_path])
+            cmd.extend(['-c', 'copy', '-c:s', 'mov_text'])
+            cmd.extend(['-map', '0', '-map', '1'])
+            
+        cmd.append(output_path)
+        
+        print(f"Executing: {' '.join(cmd)}")
+        
+        async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
+            yield update
+            
+        yield {"type": "complete", "data": f"Subtitle embedded to {os.path.basename(output_path)}"}
