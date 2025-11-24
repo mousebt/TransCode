@@ -8,13 +8,14 @@ import os
 class TaskItem(ctk.CTkFrame):
     """任务项类"""
     
-    def __init__(self, parent, file_path, operation, config, description):
+    def __init__(self, parent, file_path, operation, config, description, task_id=None):
         super().__init__(parent, fg_color="#1e1e1e", height=60)
         
         self.file_path = file_path
         self.operation = operation
         self.config = config
         self.description = description
+        self.task_id = task_id  # 关联的 BatchProcessor 任务 ID
         self.status = "pending"  # pending, running, completed, failed
         
         self.grid_propagate(False)

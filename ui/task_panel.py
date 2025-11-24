@@ -150,17 +150,52 @@ class TaskPanel(ctk.CTkFrame):
         if hasattr(self, 'empty_label') and self.empty_label.winfo_exists():
             self.empty_label.destroy()
         
-        # 创建任务项
+        # 生成输出路径
+        output_path = self.generate_output_path(file_path, operation, config)
+        
+        # 添加任务到 BatchProcessor
+        task_id = self.main_window.batch_processor.add_task(
+            input_path=file_path,
+            output_path=output_path,
+            operation=operation,
+            config=config
+        )
+        
+        # 创建 UI 任务项
         task_item = TaskItem(
             self.task_list_frame,
             file_path,
             operation,
             config,
-            description
+            description,
+            task_id=task_id  # 传递 task_id 以便后续关联
         )
         task_item.grid(sticky="ew", pady=5)
         
         self.task_items.append(task_item)
+    
+    def generate_output_path(self, file_path, operation, config):
+        """生成输出文件路径"""
+        output_dir = self.main_window.output_dir
+        basename = os.path.basename(file_path)
+        name, ext = os.path.splitext(basename)
+        
+        # 根据操作类型调整输出扩展名和文件名
+        if operation == "视频转GIF":
+            return os.path.join(output_dir, f"{name}.gif")
+        elif operation in ["音频提取", "音频转换"]:
+            fmt = config.get('format', 'mp3')
+            return os.path.join(output_dir, f"{name}.{fmt}")
+        elif operation in ["视频截图", "批量截图"]:
+            return os.path.join(output_dir, f"{name}.jpg")
+        elif operation in ["视频分割", "音频分割"]:
+            # 分割操作输出到子目录
+            return os.path.join(output_dir, f"{name}_split", f"{name}_part001{ext}")
+        elif operation == "图片序列转视频":
+            return os.path.join(output_dir, f"{os.path.basename(file_path)}_video.mp4")
+        else:
+            # 默认：添加 _output 后缀
+            return os.path.join(output_dir, f"{name}_output{ext}")
     
     def clear_completed(self):
         """清空已完成任务"""

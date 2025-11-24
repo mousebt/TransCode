@@ -167,6 +167,65 @@ class MainWindow(ctk.CTk):
         """开始处理"""
         self.log("▶️ 开始处理任务队列...")
         self.toolbar.set_processing_state(True)
+        
+        # 设置回调函数
+        self.batch_processor.on_task_start = self.on_task_start
+        self.batch_processor.on_task_progress = self.on_task_progress
+        self.batch_processor.on_task_complete = self.on_task_complete
+        self.batch_processor.on_task_error = self.on_task_error
+        self.batch_processor.on_all_complete = self.on_all_complete
+        
+        # 在新线程中启动处理
+        import threading
+        import asyncio
+        
+        def run_processor():
+            asyncio.run(self.batch_processor.process_all())
+        
+        self.processing_thread = threading.Thread(target=run_processor, daemon=True)
+        self.processing_thread.start()
+    
+    def on_task_start(self, task):
+        """任务开始回调"""
+        self.log(f"🔵 开始处理: {os.path.basename(task.input_path)}")
+        # 更新对应的 TaskItem 状态
+        for task_item in self.task_panel.task_items:
+            if task_item.task_id == task.id:
+                task_item.set_status("running")
+                break
+    
+    def on_task_progress(self, task, progress_data):
+        """任务进度回调"""
+        # 更新进度条
+        percent = progress_data.get('percent', 0)
+        speed = progress_data.get('speed', '-')
+        fps = progress_data.get('fps', '-')
+        time_str = progress_data.get('time', '-')
+        
+        self.task_panel.update_progress(percent, speed, fps, time_str)
+    
+    def on_task_complete(self, task):
+        """任务完成回调"""
+        self.log(f"✅ 完成: {os.path.basename(task.input_path)}")
+        # 更新对应的 TaskItem 状态
+        for task_item in self.task_panel.task_items:
+            if task_item.task_id == task.id:
+                task_item.set_status("completed")
+                break
+    
+    def on_task_error(self, task, error):
+        """任务错误回调"""
+        self.log(f"❌ 失败: {os.path.basename(task.input_path)} - {error}")
+        # 更新对应的 TaskItem 状态
+        for task_item in self.task_panel.task_items:
+            if task_item.task_id == task.id:
+                task_item.set_status("failed")
+                break
+    
+    def on_all_complete(self, stats):
+        """所有任务完成回调"""
+        self.log(f"🎉 所有任务处理完成！成功: {stats['completed']}, 失败: {stats['failed']}")
+        self.toolbar.set_processing_state(False)
     
     def pause_processing(self):
         """暂停处理"""
