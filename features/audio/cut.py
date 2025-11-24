@@ -39,13 +39,13 @@ class AudioCutFeature:
         """显示配置对话框"""
         self.window = ctk.CTkToplevel(self.app)
         self.window.title("配置音频分割任务")
-        self.window.geometry("900x700")
+        self.window.geometry("900x800")
         
         # 居中显示
         self.window.update_idletasks()
         x = self.app.winfo_x() + (self.app.winfo_width() - 900) // 2
-        y = self.app.winfo_y() + (self.app.winfo_height() - 700) // 2
-        self.window.geometry(f"900x700+{x}+{y}")
+        y = self.app.winfo_y() + (self.app.winfo_height() - 800) // 2
+        self.window.geometry(f"900x800+{x}+{y}")
         self.window.transient(self.app)
         self.window.grab_set()
         self.window.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -78,7 +78,7 @@ class AudioCutFeature:
 
     def create_timeline_section(self, parent):
         frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
-        frame.pack(fill="x", pady=5)
+        frame.pack(fill="x", pady=(0, 10))
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
         header.pack(fill="x", padx=10, pady=5)

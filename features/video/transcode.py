@@ -203,7 +203,12 @@ class TranscodeFeature:
         for file_path in self.selected_files[:5]:
             info = loop.run_until_complete(self.app.transcoder.get_video_info(file_path))
             if info and file_path in self.file_info_cache:
-                info_text = f"{info['width']}x{info['height']} | {info['codec']} | {info['duration']:.1f}s"
+                # 存储完整信息（包括码率）
+                self.file_info_cache[f"{file_path}_full"] = info
+                
+                # 显示信息（添加码率）
+                bitrate_mbps = info['bitrate_kbps'] / 1000
+                info_text = f"{info['width']}x{info['height']} | {info['codec']} | {bitrate_mbps:.1f}Mbps | {info['duration']:.1f}s"
                 self.file_info_cache[file_path].configure(text=info_text)
         
         loop.close()

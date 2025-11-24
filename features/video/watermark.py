@@ -131,14 +131,24 @@ class WatermarkFeature:
                 CTkMessagebox(master=config_window, title="提示", message="请选择水印图片！", icon="warning")
                 return
             
+            # 位置映射：中文 -> 英文
+            position_map = {
+                "左上": "tl",
+                "右上": "tr",
+                "左下": "bl",
+                "右下": "br",
+                "居中": "center"
+            }
+            
             config = {
                 "type": wm_type,
-                "position": position_var.get(),
-                "opacity": int(opacity_slider.get())
+                "position": position_map.get(position_var.get(), "br"),
+                "opacity": int(opacity_slider.get()) / 100.0,  # 转换为 0-1
+                "scale": 1.0
             }
             
             if wm_type == "image":
-                config["image"] = selected_image[0]
+                config["watermark_path"] = selected_image[0]  # 使用正确的键名
                 desc = f"图片水印-{position_var.get()}"
             else:
                 config["text"] = text_entry.get()
