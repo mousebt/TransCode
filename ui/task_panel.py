@@ -144,6 +144,10 @@ class TaskPanel(ctk.CTkFrame):
         self.log_textbox.insert("end", f"[{timestamp}] {message}\n")
         self.log_textbox.see("end")
     
+    def clear_log(self):
+        """清空日志"""
+        self.log_textbox.delete("1.0", "end")
+    
     def create_task_item(self, file_path, operation, config, description):
         """创建任务项"""
         # 移除空提示

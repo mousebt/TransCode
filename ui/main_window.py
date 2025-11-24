@@ -165,6 +165,9 @@ class MainWindow(ctk.CTk):
     
     def start_processing(self):
         """开始处理"""
+        # 清空之前的日志
+        self.task_panel.clear_log()
+        
         self.log("▶️ 开始处理任务队列...")
         self.toolbar.set_processing_state(True)
         
