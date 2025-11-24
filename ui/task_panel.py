@@ -162,11 +162,24 @@ class TaskPanel(ctk.CTkFrame):
             operation,
             config,
             description,
-            task_id=task_id  # 传递 task_id 以便后续关联
+            task_id=task_id,  # 传递 task_id 以便后续关联
+            on_delete=self.remove_task_item
         )
         task_item.grid(sticky="ew", pady=5)
         
         self.task_items.append(task_item)
+        
+        # 更新统计信息
+        self.update_statistics()
+
+    def remove_task_item(self, task_item):
+        """移除任务项回调"""
+        if task_item in self.task_items:
+            self.task_items.remove(task_item)
+        
+        # 从 BatchProcessor 中移除
+        if task_item.task_id is not None:
+            self.main_window.batch_processor.remove_task(task_item.task_id)
         
         # 更新统计信息
         self.update_statistics()
@@ -221,3 +234,8 @@ class TaskPanel(ctk.CTkFrame):
         self.pending_label.configure(text=f"待处理: {pending}")
         self.running_label.configure(text=f"处理中: {running}")
         self.completed_label.configure(text=f"已完成: {completed}")
+
+    def set_enabled(self, enabled):
+        """设置是否启用"""
+        for item in self.task_items:
+            item.set_enabled(enabled)

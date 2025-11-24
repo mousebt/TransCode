@@ -239,3 +239,15 @@ class OperationPanel(ctk.CTkFrame):
                 message=f"功能 '{operation}' 模块未实现",
                 icon="warning"
             )
+            
+    def set_enabled(self, enabled):
+        """设置是否启用"""
+        state = "normal" if enabled else "disabled"
+        
+        # 禁用/启用分类按钮
+        for category in self.category_frames.values():
+            category['button'].configure(state=state)
+            
+        # 禁用/启用操作按钮
+        for btn in self.operation_buttons.values():
+            btn.configure(state=state)

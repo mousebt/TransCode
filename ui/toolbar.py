@@ -92,7 +92,11 @@ class Toolbar(ctk.CTkFrame):
             self.btn_start.configure(state="disabled")
             self.btn_pause.configure(state="normal")
             self.btn_stop.configure(state="normal")
+            self.btn_clear.configure(state="disabled")  # 处理时禁用清空
+            self.btn_settings.configure(state="disabled")  # 处理时禁用设置
         else:
             self.btn_start.configure(state="normal")
             self.btn_pause.configure(state="disabled")
             self.btn_stop.configure(state="disabled")
+            self.btn_clear.configure(state="normal")  # 完成后启用清空
+            self.btn_settings.configure(state="normal")  # 完成后启用设置

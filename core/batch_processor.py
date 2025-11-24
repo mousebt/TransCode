@@ -101,6 +101,13 @@ class BatchProcessor:
         """获取待处理任务"""
         return [t for t in self.tasks if t.status == TaskStatus.PENDING]
     
+    def stop(self):
+        """停止处理"""
+        self.is_running = False
+        self.is_paused = False
+        if self.transcoder:
+            self.transcoder.stop()
+    
     def get_statistics(self) -> Dict:
         """获取统计信息"""
         total = len(self.tasks)
@@ -122,6 +129,9 @@ class BatchProcessor:
         """处理所有任务"""
         self.is_running = True
         
+        # 记录本批次的任务（只统计待处理的任务）
+        batch_task_ids = [t.id for t in self.get_pending_tasks()]
+        
         while self.is_running:
             # 检查是否暂停
             if self.is_paused:
@@ -138,9 +148,16 @@ class BatchProcessor:
         
         self.is_running = False
         
-        # 所有任务完成回调
+        # 所有任务完成回调（只统计本批次的任务）
         if self.on_all_complete:
-            self.on_all_complete(self.get_statistics())
+            batch_tasks = [t for t in self.tasks if t.id in batch_task_ids]
+            completed = len([t for t in batch_tasks if t.status == TaskStatus.COMPLETED])
+            failed = len([t for t in batch_tasks if t.status == TaskStatus.FAILED])
+            self.on_all_complete({
+                "total": len(batch_tasks),
+                "completed": completed,
+                "failed": failed
+            })
     
     async def process_task(self, task: BatchTask):
         """处理单个任务"""
@@ -176,7 +193,7 @@ class BatchProcessor:
                 )
             elif task.operation == "视频合并":
                 generator = self.transcoder.merge_videos(
-                    task.config.get('file_list', []),
+                    task.config.get('files', []),  # 修复：使用正确的键名
                     task.output_path,
                     reencode=task.config.get('reencode', False)
                 )
@@ -266,6 +283,12 @@ class BatchProcessor:
                     task.output_path,
                     task.config.get('subtitle_path'),
                     task.config.get('mode', 'burn')
+                )
+            elif task.operation == "音频分割":
+                generator = self.transcoder.split_media_segments_v2(
+                    task.input_path,
+                    task.output_path,
+                    task.config.get('segments')
                 )
             else:
                 raise ValueError(f"Unknown operation: {task.operation}")

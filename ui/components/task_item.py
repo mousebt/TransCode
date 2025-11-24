@@ -8,7 +8,7 @@ import os
 class TaskItem(ctk.CTkFrame):
     """任务项类"""
     
-    def __init__(self, parent, file_path, operation, config, description, task_id=None):
+    def __init__(self, parent, file_path, operation, config, description, task_id=None, on_delete=None):
         super().__init__(parent, fg_color="#1e1e1e", height=60)  # 增加高度
         
         self.file_path = file_path
@@ -17,11 +17,14 @@ class TaskItem(ctk.CTkFrame):
         self.description = description
         self.task_id = task_id  # 关联的 BatchProcessor 任务 ID
         self.status = "pending"  # pending, running, completed, failed
+        self.on_delete = on_delete
         
         self.grid_propagate(False)
         self.grid_columnconfigure(1, weight=1)
         
         self.create_widgets()
+
+
     
     def create_widgets(self):
         """创建控件"""
@@ -41,6 +44,7 @@ class TaskItem(ctk.CTkFrame):
             text=filename,
             font=ctk.CTkFont(size=11, weight="bold"),
             anchor="w",
+            width=200,  # 固定宽度
             wraplength=200,  # 超过200px自动换行
             justify="left"
         )
@@ -95,7 +99,8 @@ class TaskItem(ctk.CTkFrame):
         self.status_label.grid(row=0, column=2, rowspan=2, padx=10)
         
         # 删除按钮
-        del_btn = ctk.CTkButton(
+        # 删除按钮
+        self.del_btn = ctk.CTkButton(
             self,
             text="🗑️",
             width=35,
@@ -104,7 +109,18 @@ class TaskItem(ctk.CTkFrame):
             hover_color="#dc3545",
             command=self.delete_self
         )
-        del_btn.grid(row=0, column=3, rowspan=2, padx=10)
+        self.del_btn.grid(row=0, column=3, rowspan=2, padx=10)
+        
+    def set_enabled(self, enabled):
+        """设置是否启用"""
+        state = "normal" if enabled else "disabled"
+        try:
+            if self.del_btn.winfo_exists():
+                self.del_btn.configure(state=state)
+            if self.checkbox.winfo_exists():
+                self.checkbox.configure(state=state)
+        except Exception:
+            pass  # 忽略已销毁控件的错误
     
     def set_status(self, status):
         """设置状态"""
@@ -155,4 +171,6 @@ class TaskItem(ctk.CTkFrame):
     
     def delete_self(self):
         """删除自己"""
+        if self.on_delete:
+            self.on_delete(self)
         self.destroy()

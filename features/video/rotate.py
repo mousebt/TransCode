@@ -75,6 +75,16 @@ class RotateFeature:
                 return
             
             rotate_type = rotate_var.get()
+            
+            # 值映射：UI值 -> Transcoder值
+            mode_mapping = {
+                "90": "90_cw",
+                "270": "90_ccw",
+                "180": "180",
+                "hflip": "hflip",
+                "vflip": "vflip"
+            }
+            
             rotate_names = {
                 "90": "顺时针90°",
                 "180": "180°",
@@ -86,7 +96,7 @@ class RotateFeature:
             self.app.create_task_item(
                 file_path=selected_file[0],
                 operation="视频旋转",
-                config={"rotate": rotate_type},
+                config={"mode": mode_mapping.get(rotate_type, rotate_type)},  # 使用映射后的值
                 description=rotate_names.get(rotate_type, rotate_type)
             )
             

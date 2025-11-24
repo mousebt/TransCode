@@ -170,6 +170,8 @@ class MainWindow(ctk.CTk):
         
         self.log("▶️ 开始处理任务队列...")
         self.toolbar.set_processing_state(True)
+        self.operation_panel.set_enabled(False)  # 禁用操作面板
+        self.task_panel.set_enabled(False)  # 禁用任务面板操作
         
         # 设置回调函数
         self.batch_processor.on_task_start = self.on_task_start
@@ -188,56 +190,74 @@ class MainWindow(ctk.CTk):
         self.processing_thread = threading.Thread(target=run_processor, daemon=True)
         self.processing_thread.start()
     
+    
     def on_task_start(self, task):
         """任务开始回调"""
-        self.log(f"🔵 开始处理: {os.path.basename(task.input_path)}")
-        # 更新对应的 TaskItem 状态
-        for task_item in self.task_panel.task_items:
-            if task_item.task_id == task.id:
-                task_item.set_status("running")
-                break
-        # 更新统计
-        self.task_panel.update_statistics()
+        def update_ui():
+            self.log(f"🔵 开始处理: {os.path.basename(task.input_path)}")
+            # 更新对应的 TaskItem 状态
+            for task_item in self.task_panel.task_items:
+                if task_item.task_id == task.id:
+                    task_item.set_status("running")
+                    break
+            # 更新统计
+            self.task_panel.update_statistics()
+        
+        self.after(0, update_ui)
     
     def on_task_progress(self, task, progress_data):
         """任务进度回调"""
-        # 更新对应 TaskItem 的进度
-        percent = progress_data.get('percent', 0)
-        speed = progress_data.get('speed', '-')
-        fps = progress_data.get('fps', '-')
-        time_str = progress_data.get('time', '-')
+        def update_ui():
+            # 更新对应 TaskItem 的进度
+            percent = progress_data.get('percent', 0)
+            speed = progress_data.get('speed', '-')
+            fps = progress_data.get('fps', '-')
+            time_str = progress_data.get('time', '-')
+            
+            for task_item in self.task_panel.task_items:
+                if task_item.task_id == task.id:
+                    task_item.update_progress(percent, speed, fps, time_str)
+                    break
         
-        for task_item in self.task_panel.task_items:
-            if task_item.task_id == task.id:
-                task_item.update_progress(percent, speed, fps, time_str)
-                break
+        self.after(0, update_ui)
     
     def on_task_complete(self, task):
         """任务完成回调"""
-        self.log(f"✅ 完成: {os.path.basename(task.input_path)}")
-        # 更新对应的 TaskItem 状态
-        for task_item in self.task_panel.task_items:
-            if task_item.task_id == task.id:
-                task_item.set_status("completed")
-                break
-        # 更新统计
-        self.task_panel.update_statistics()
+        def update_ui():
+            self.log(f"✅ 完成: {os.path.basename(task.input_path)}")
+            # 更新对应的 TaskItem 状态
+            for task_item in self.task_panel.task_items:
+                if task_item.task_id == task.id:
+                    task_item.set_status("completed")
+                    break
+            # 更新统计
+            self.task_panel.update_statistics()
+        
+        self.after(0, update_ui)
     
     def on_task_error(self, task, error):
         """任务错误回调"""
-        self.log(f"❌ 失败: {os.path.basename(task.input_path)} - {error}")
-        # 更新对应的 TaskItem 状态
-        for task_item in self.task_panel.task_items:
-            if task_item.task_id == task.id:
-                task_item.set_status("failed")
-                break
-        # 更新统计
-        self.task_panel.update_statistics()
+        def update_ui():
+            self.log(f"❌ 失败: {os.path.basename(task.input_path)} - {error}")
+            # 更新对应的 TaskItem 状态
+            for task_item in self.task_panel.task_items:
+                if task_item.task_id == task.id:
+                    task_item.set_status("failed")
+                    break
+            # 更新统计
+            self.task_panel.update_statistics()
+        
+        self.after(0, update_ui)
     
     def on_all_complete(self, stats):
         """所有任务完成回调"""
-        self.log(f"🎉 所有任务处理完成！成功: {stats['completed']}, 失败: {stats['failed']}")
-        self.toolbar.set_processing_state(False)
+        def update_ui():
+            self.log(f"🎉 所有任务处理完成！成功: {stats['completed']}, 失败: {stats['failed']}")
+            self.toolbar.set_processing_state(False)
+            self.operation_panel.set_enabled(True)  # 启用操作面板
+            self.task_panel.set_enabled(True)  # 启用任务面板操作
+        
+        self.after(0, update_ui)
     
     def pause_processing(self):
         """暂停处理"""
@@ -246,7 +266,10 @@ class MainWindow(ctk.CTk):
     def stop_processing(self):
         """停止处理"""
         self.log("⏹ 停止处理")
+        self.batch_processor.stop()  # 停止后台处理
         self.toolbar.set_processing_state(False)
+        self.operation_panel.set_enabled(True)  # 启用操作面板
+        self.task_panel.set_enabled(True)  # 启用任务面板操作
     
     def clear_completed(self):
         """清空已完成任务"""

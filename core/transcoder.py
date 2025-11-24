@@ -159,11 +159,26 @@ class Transcoder:
                 buffer = ""
             else:
                 buffer += char
-
-        await self.process.wait()
+        
+        # Wait for process to finish
+        if self.process.returncode is None:
+            await self.process.wait()
         
         if self.process.returncode != 0:
-            yield {"type": "error", "data": f"Process failed with code {self.process.returncode}"}
+            # Check if it was terminated by stop()
+            if self.process.returncode == 1 or self.process.returncode == -15: # Terminated
+                 yield {"type": "error", "data": "Process terminated by user"}
+            else:
+                 stderr_output = await self.process.stderr.read()
+                 yield {"type": "error", "data": f"Process failed with code {self.process.returncode}"}
+
+    def stop(self):
+        """Stop the current transcoding process."""
+        if self.process and self.process.returncode is None:
+            try:
+                self.process.terminate()
+            except Exception as e:
+                print(f"Error stopping process: {e}")
 
     async def start_transcode(self, input_path, output_path, codec="h264_nvenc", preset="p4", quality=23, bitrate=None, hw_decode=True, resolution="original", burn_subtitle=False, subtitle_path=None, subtitle_style=None):
         """
@@ -477,6 +492,31 @@ class Transcoder:
 
     async def crop_video(self, input_path, output_path, x, y, width, height):
         """Crop video."""
+        # 获取视频信息
+        info = await self.get_video_info(input_path)
+        video_width = info.get('width', 0)
+        video_height = info.get('height', 0)
+        
+        if video_width == 0 or video_height == 0:
+             yield {"type": "error", "data": "Failed to get video information"}
+             return
+
+        # 验证裁剪尺寸
+        if width > video_width or height > video_height:
+             yield {"type": "error", "data": f"Crop size ({width}x{height}) cannot be larger than video size ({video_width}x{video_height})"}
+             return
+
+        # 如果x或y为None，计算居中坐标
+        if x is None:
+            x = (video_width - width) // 2
+        if y is None:
+            y = (video_height - height) // 2
+            
+        # 验证坐标
+        if x < 0 or y < 0 or (x + width) > video_width or (y + height) > video_height:
+             yield {"type": "error", "data": f"Invalid crop parameters: x={x}, y={y}, w={width}, h={height} (Video: {video_width}x{video_height})"}
+             return
+        
         cmd = [
             'ffmpeg', '-y',
             '-hwaccel', 'cuda',
@@ -491,24 +531,34 @@ class Transcoder:
         print(f"Executing: {' '.join(cmd)}")
         async for update in self._run_ffmpeg_with_progress(cmd, await self.get_video_duration(input_path)):
             yield update
-        yield {"type": "complete", "data": f"Video cropped to {os.path.basename(output_path)}"}
+            
+        # 只有在没有错误的情况下才发送完成消息
+        # _run_ffmpeg_with_progress 会在出错时 yield error
+        if self.process and self.process.returncode == 0:
+            yield {"type": "complete", "data": f"Video cropped to {os.path.basename(output_path)}"}
 
     async def rotate_video(self, input_path, output_path, mode):
         """Rotate video."""
-        # mode: "90_cw", "90_ccw", "180"
-        transpose = ""
+        # mode: "90_cw", "90_ccw", "180", "hflip", "vflip"
+        vf_filter = ""
         if mode == "90_cw":
-            transpose = "transpose=1"
+            vf_filter = "transpose=1"
         elif mode == "90_ccw":
-            transpose = "transpose=2"
+            vf_filter = "transpose=2"
         elif mode == "180":
-            transpose = "transpose=2,transpose=2"
+            vf_filter = "transpose=2,transpose=2"
+        elif mode == "hflip":
+            vf_filter = "hflip"
+        elif mode == "vflip":
+            vf_filter = "vflip"
+        else:
+            raise ValueError(f"Unknown rotation mode: {mode}")
         
         cmd = [
             'ffmpeg', '-y',
             '-hwaccel', 'cuda',
             '-i', input_path,
-            '-vf', transpose,
+            '-vf', vf_filter,
             '-c:v', 'h264_nvenc',
             '-preset', 'p4',
             '-c:a', 'copy',
@@ -837,3 +887,80 @@ class Transcoder:
             yield update
             
         yield {"type": "complete", "data": f"Subtitle embedded to {os.path.basename(output_path)}"}
+
+    async def split_media_segments_v2(self, input_path, output_path, segments):
+        """Split media into segments."""
+        print(f"DEBUG: split_media_segments_v2 called with {len(segments)} segments")
+        output_dir = os.path.dirname(output_path)
+        base_name = os.path.splitext(os.path.basename(input_path))[0]
+        ext = os.path.splitext(input_path)[1]
+        
+        # Ensure output directory exists
+        split_dir = os.path.join(output_dir, f"{base_name}_split")
+        os.makedirs(split_dir, exist_ok=True)
+        
+        total_segments = len(segments)
+        
+        for i, seg in enumerate(segments):
+            start = seg['start']
+            end = seg['end']
+            seg_duration = end - start
+            
+            output_file = os.path.join(split_dir, f"{base_name}_part{i+1:03d}{ext}")
+            
+            # Try stream copy first (fastest, lossless)
+            cmd = [
+                'ffmpeg', '-y',
+                '-ss', str(start),
+                '-i', input_path,
+                '-t', str(seg_duration),
+                '-c', 'copy',
+                '-vn', # Ignore video
+                output_file
+            ]
+            
+            print(f"Executing (copy): {' '.join(cmd)}")
+            
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            self.process = process
+            await process.wait()
+            
+            if process.returncode != 0:
+                # Fallback: Re-encode (slower, but handles format mismatches)
+                print(f"Stream copy failed (code {process.returncode}), trying re-encode...")
+                
+                cmd = [
+                    'ffmpeg', '-y',
+                    '-ss', str(start),
+                    '-i', input_path,
+                    '-t', str(seg_duration),
+                    '-vn', # Ignore video
+                    output_file
+                ]
+                
+                print(f"Executing (re-encode): {' '.join(cmd)}")
+                
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                
+                self.process = process
+                await process.wait()
+            
+            if process.returncode != 0:
+                stderr = await process.stderr.read()
+                yield {"type": "error", "data": f"Failed to split segment {i+1}: {stderr.decode()}"}
+            else:
+                yield {"type": "log", "data": f"Segment {i+1} created: {output_file}"}
+                
+            percent = ((i + 1) / total_segments) * 100
+            yield {"type": "progress", "data": {"percent": percent}}
+            
+        yield {"type": "complete", "data": f"Split into {total_segments} segments"}
