@@ -13,7 +13,7 @@ class TaskPanel(ctk.CTkFrame):
         super().__init__(parent, fg_color="transparent")
         self.main_window = main_window
         
-        self.grid_rowconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)  # 任务队列区域可扩展
         self.grid_columnconfigure(0, weight=1)
         
         self.create_widgets()
@@ -32,7 +32,8 @@ class TaskPanel(ctk.CTkFrame):
     def create_task_queue_section(self):
         """创建任务队列区域"""
         section = ctk.CTkFrame(self, fg_color="#2b2b2b")
-        section.grid(row=0, column=0, sticky="nsew", pady=(0, 10))
+        section.grid(row=0, column=0, sticky="nsew", pady=(0, 5))  # 缩小间距
+        section.grid_rowconfigure(1, weight=1)  # 任务列表可扩展
         section.grid_columnconfigure(0, weight=1)
         
         # 标题栏
@@ -48,13 +49,12 @@ class TaskPanel(ctk.CTkFrame):
         )
         title.grid(row=0, column=0, sticky="w", padx=15)
         
-        # 任务列表（可滚动）
+        # 任务列表（可滚动，动态高度）
         self.task_list_frame = ctk.CTkScrollableFrame(
             section,
-            fg_color="#2b2b2b",
-            height=200
+            fg_color="#2b2b2b"
         )
-        self.task_list_frame.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
+        self.task_list_frame.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
         self.task_list_frame.grid_columnconfigure(0, weight=1)
         
         # 初始提示
@@ -71,7 +71,7 @@ class TaskPanel(ctk.CTkFrame):
     def create_task_detail_section(self):
         """创建任务统计区域"""
         section = ctk.CTkFrame(self, fg_color="#2b2b2b", height=80)
-        section.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+        section.grid(row=1, column=0, sticky="ew", pady=(0, 5))  # 缩小间隔
         section.grid_propagate(False)
         section.grid_columnconfigure(0, weight=1)
         
@@ -97,7 +97,7 @@ class TaskPanel(ctk.CTkFrame):
         self.pending_label.grid(row=0, column=1, padx=10, pady=8)
         
         # 处理中
-        self.running_label = ctk.CTkLabel(stats_frame, text="处理中: 0", font=ctk.CTkFont(size=11), text_color="blue")
+        self.running_label = ctk.CTkLabel(stats_frame, text="处理中: 0", font=ctk.CTkFont(size=11), text_color="#00D9FF")  # 亮青色
         self.running_label.grid(row=0, column=2, padx=10, pady=8)
         
         # 已完成

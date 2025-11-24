@@ -9,7 +9,7 @@ class TaskItem(ctk.CTkFrame):
     """任务项类"""
     
     def __init__(self, parent, file_path, operation, config, description, task_id=None):
-        super().__init__(parent, fg_color="#1e1e1e", height=80)  # 增加高度
+        super().__init__(parent, fg_color="#1e1e1e", height=60)  # 增加高度
         
         self.file_path = file_path
         self.operation = operation
@@ -20,75 +20,91 @@ class TaskItem(ctk.CTkFrame):
         
         self.grid_propagate(False)
         self.grid_columnconfigure(1, weight=1)
-        self.grid_rowconfigure(0, weight=1)
         
         self.create_widgets()
     
     def create_widgets(self):
         """创建控件"""
-        # 复选框
+        # 复选框（垂直居中）
         self.checkbox = ctk.CTkCheckBox(self, text="", width=20)
-        self.checkbox.grid(row=0, column=0, padx=10, sticky="n", pady=10)
+        self.checkbox.grid(row=0, column=0, rowspan=2, padx=10, sticky="")  # 移除sticky="n"实现居中
         
         # 文件信息和进度
         info_frame = ctk.CTkFrame(self, fg_color="transparent")
-        info_frame.grid(row=0, column=1, sticky="nsew", padx=10, pady=5)
-        info_frame.grid_columnconfigure(0, weight=1)
+        info_frame.grid(row=0, column=1, rowspan=2, sticky="nsew", padx=10, pady=3)
+        info_frame.grid_columnconfigure(1, weight=1)  # 进度条列可扩展
         
-        # 文件名
+        # 第一行：文件名（支持换行） + 进度条（填满剩余）
         filename = os.path.basename(self.file_path)
         file_label = ctk.CTkLabel(
             info_frame,
             text=filename,
-            font=ctk.CTkFont(size=12, weight="bold"),
-            anchor="w"
+            font=ctk.CTkFont(size=11, weight="bold"),
+            anchor="w",
+            wraplength=200,  # 超过200px自动换行
+            justify="left"
         )
-        file_label.grid(row=0, column=0, sticky="w")
+        file_label.grid(row=0, column=0, sticky="w", pady=(5, 0))  # 增加上边距
         
-        # 操作描述
-        desc_label = ctk.CTkLabel(
-            info_frame,
-            text=f"{self.operation} - {self.description}",
-            font=ctk.CTkFont(size=10),
-            text_color="gray",
-            anchor="w"
-        )
-        desc_label.grid(row=1, column=0, sticky="w", pady=(2, 0))
-        
-        # 进度条
-        self.progress_bar = ctk.CTkProgressBar(info_frame, height=8)
-        self.progress_bar.grid(row=2, column=0, sticky="ew", pady=(5, 0))
+        # 进度条（填满剩余空间）
+        self.progress_bar = ctk.CTkProgressBar(info_frame, height=16)
+        self.progress_bar.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=(5, 0))  # 增加上边距
         self.progress_bar.set(0)
         
-        # 进度信息（速度、FPS等）
-        self.progress_info_label = ctk.CTkLabel(
+        # 第二行：视频信息（左） + 百分比和转码信息（右）
+        self.video_info_label = ctk.CTkLabel(
             info_frame,
-            text="",
+            text=f"{self.operation} - {self.description}",
             font=ctk.CTkFont(size=9),
             text_color="gray",
             anchor="w"
         )
-        self.progress_info_label.grid(row=3, column=0, sticky="w", pady=(2, 0))
+        self.video_info_label.grid(row=1, column=0, sticky="w", pady=(0, 0))  # 减小上边距
+        
+        # 右侧容器：百分比 + 转码信息
+        right_info = ctk.CTkFrame(info_frame, fg_color="transparent")
+        right_info.grid(row=1, column=1, sticky="ew", pady=(0, 0), padx=(10, 0))  # 减小上边距
+        
+        # 百分比标签（左对齐）
+        self.percent_label = ctk.CTkLabel(
+            right_info,
+            text="0%",
+            font=ctk.CTkFont(size=9),
+            text_color="gray",
+            anchor="w"
+        )
+        self.percent_label.pack(side="left")
+        
+        # 转码信息（右对齐）
+        self.progress_info_label = ctk.CTkLabel(
+            right_info,
+            text="",
+            font=ctk.CTkFont(size=9),
+            text_color="gray",
+            anchor="e"
+        )
+        self.progress_info_label.pack(side="right")
         
         # 状态标签
         self.status_label = ctk.CTkLabel(
             self,
             text="⚪ 待处理",
-            width=100,
-            font=ctk.CTkFont(size=11)
+            width=80,
+            font=ctk.CTkFont(size=10)
         )
-        self.status_label.grid(row=0, column=2, padx=10)
+        self.status_label.grid(row=0, column=2, rowspan=2, padx=10)
         
         # 删除按钮
         del_btn = ctk.CTkButton(
             self,
             text="🗑️",
-            width=40,
+            width=35,
+            height=35,
             fg_color="transparent",
             hover_color="#dc3545",
             command=self.delete_self
         )
-        del_btn.grid(row=0, column=3, padx=10)
+        del_btn.grid(row=0, column=3, rowspan=2, padx=10)
     
     def set_status(self, status):
         """设置状态"""
@@ -96,7 +112,7 @@ class TaskItem(ctk.CTkFrame):
         
         status_map = {
             "pending": ("⚪ 待处理", "gray"),
-            "running": ("🔵 处理中", "blue"),
+            "running": ("🔵 处理中", "#00D9FF"),  # 亮青色
             "completed": ("✅ 完成", "green"),
             "failed": ("❌ 失败", "red"),
             "cancelled": ("🟠 已取消", "orange")
@@ -109,6 +125,7 @@ class TaskItem(ctk.CTkFrame):
         # 完成时设置进度为100%
         if status == "completed":
             self.progress_bar.set(1.0)
+            self.percent_label.configure(text="100%")
             self.progress_info_label.configure(text="")
         elif status == "failed":
             self.progress_info_label.configure(text="处理失败", text_color="red")
@@ -116,6 +133,9 @@ class TaskItem(ctk.CTkFrame):
     def update_progress(self, percent, speed=None, fps=None, time_str=None):
         """更新进度"""
         self.progress_bar.set(percent / 100.0)
+        
+        # 更新百分比显示
+        self.percent_label.configure(text=f"{int(percent)}%")
         
         # 构建进度信息文本
         info_parts = []
