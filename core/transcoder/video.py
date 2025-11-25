@@ -36,11 +36,17 @@ class VideoTranscoder(BaseTranscoder):
                 cmd.extend(['-crf', str(quality)])
                 cmd.extend(['-preset', 'medium'])
         
-        # Resolution
+        # Resolution & Pixel Format
+        vf_filters = []
         if resolution != "original":
-            # Scale filter
-            # 1920x1080, 1280x720, etc.
-            cmd.extend(['-vf', f"scale={resolution}"])
+            vf_filters.append(f"scale={resolution}")
+            
+        if vf_filters:
+            cmd.extend(['-vf', ",".join(vf_filters)])
+
+        # Force yuv420p for H.264 to ensure compatibility (fixes 10-bit HDR to 8-bit H.264 crash)
+        if codec in ['h264_nvenc', 'libx264', 'mpeg4']:
+            cmd.extend(['-pix_fmt', 'yuv420p'])
             
         # Audio settings (copy by default for speed, or aac if needed)
         # Audio settings
@@ -147,8 +153,26 @@ class VideoTranscoder(BaseTranscoder):
         elif text:
             # drawtext=fontfile=font.ttf:text='Watermark':fontcolor=white:fontsize=24:x=10:y=10
             font_file = font if font else "arial" # Default font
+            
+            # Windows Font Path Handling
+            if os.name == 'nt':
+                # If it's just a name without path or extension, try to find it in Windows Fonts
+                if not os.path.isabs(font_file) and not font_file.endswith('.ttf'):
+                    possible_paths = [
+                        os.path.join(os.environ['WINDIR'], 'Fonts', f"{font_file}.ttf"),
+                        os.path.join(os.environ['WINDIR'], 'Fonts', f"{font_file.capitalize()}.ttf"),
+                        os.path.join(os.environ['WINDIR'], 'Fonts', "arial.ttf") # Fallback
+                    ]
+                    for path in possible_paths:
+                        if os.path.exists(path):
+                            font_file = path.replace('\\', '/') # FFmpeg needs forward slashes
+                            # Escape colon in path (e.g. C:/Windows -> C\:/Windows)
+                            font_file = font_file.replace(':', '\\:')
+                            break
+            
             # Escape text
             text = text.replace(":", "\\:")
+            text = text.replace("'", "") # Remove single quotes to prevent command breaking
             
             x_y = "x=10:y=10"
             if position in ["top-right", "tr"]:
@@ -187,40 +211,68 @@ class VideoTranscoder(BaseTranscoder):
             yield update
 
     async def video_snapshot(self, input_path, output_path, start_time=0, end_time=None, interval=1, unit="秒"):
-        """Take video snapshots."""
-        # This is usually fast, maybe just loop and extract
-        # ffmpeg -ss 00:00:01 -i input.mp4 -vframes 1 output.jpg
+        """Take video snapshots (batch)."""
+        # 1. Prepare output directory
+        # output_path is usually like "E:/OUTPUT/video.jpg"
+        # We want to create a folder "E:/OUTPUT/video_snapshots/" and save images there
         
-        # For simplicity, let's implement single snapshot or simple interval
-        # If interval extraction is needed, it's better to use a loop
+        base_dir = os.path.dirname(output_path)
+        filename = os.path.basename(output_path)
+        name_without_ext = os.path.splitext(filename)[0]
+        ext = os.path.splitext(filename)[1]
+        if not ext: ext = ".jpg"
         
-        # Here we implement single snapshot for now as per previous logic, 
-        # or basic interval if requested.
+        # Create a specific folder for snapshots to avoid clutter
+        snapshot_dir = os.path.join(base_dir, f"{name_without_ext}_snapshots")
+        os.makedirs(snapshot_dir, exist_ok=True)
         
-        # Assuming output_path is a template or directory?
-        # The previous implementation was a bit vague, let's stick to single snapshot for "Video Snapshot"
-        # or multiple if interval is set.
+        # Output pattern: video_001.jpg
+        final_output_pattern = os.path.join(snapshot_dir, f"{name_without_ext}_%04d{ext}")
         
-        cmd = [
-            'ffmpeg', '-y',
-            '-ss', str(start_time),
-            '-i', input_path,
-            '-vframes', '1',
-            '-q:v', '2',
-            output_path
-        ]
+        # 2. Calculate duration
+        if end_time is None or end_time <= start_time:
+            # If no valid end time, just take one snapshot or default to small duration?
+            # But UI enforces end_time. If not provided, maybe full video?
+            info = await self.get_video_info(input_path)
+            end_time = info.get('duration', start_time + 10)
+            
+        duration = end_time - start_time
+        if duration <= 0: duration = 1
         
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-        await process.wait()
+        # 3. Build FFmpeg command
+        cmd = ['ffmpeg', '-y']
         
-        if process.returncode == 0:
-            yield {"type": "complete", "data": f"Snapshot saved to {os.path.basename(output_path)}"}
+        # Seek to start
+        cmd.extend(['-ss', str(start_time)])
+        
+        cmd.extend(['-i', input_path])
+        
+        # Limit duration
+        cmd.extend(['-t', str(duration)])
+        
+        # Filter
+        if unit == "帧":
+            # Select every Nth frame
+            # select='not(mod(n,100))'
+            cmd.extend(['-vf', f"select='not(mod(n,{int(interval)}))'", '-vsync', 'vfr'])
         else:
-            yield {"type": "error", "data": "Snapshot failed"}
+            # Default to seconds
+            # fps=1/5 means 1 frame every 5 seconds
+            fps_val = 1.0 / float(interval)
+            cmd.extend(['-vf', f"fps={fps_val}"])
+            
+        # Quality
+        cmd.extend(['-q:v', '2'])
+        
+        cmd.append(final_output_pattern)
+        
+        # 4. Run
+        # Note: Progress for image extraction is hard to track precisely by time, 
+        # but we can try to use the duration.
+        async for update in self._run_ffmpeg_with_progress(cmd, duration):
+            yield update
+            
+        yield {"type": "complete", "data": f"Snapshots saved to {os.path.basename(snapshot_dir)}"}
 
     async def images_to_video(self, input_dir, output_path, fps=30, ext="jpg"):
         """Convert image sequence to video."""

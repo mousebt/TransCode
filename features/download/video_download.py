@@ -61,7 +61,7 @@ class VideoDownloadFeature:
         # 3. 视频信息
         ctk.CTkLabel(self.window, text="3. 视频信息", font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=20, pady=(15, 5))
         
-        self.info_label = ctk.CTkLabel(self.window, text="点击 '解析视频' 获取视频信息", text_color="gray", anchor="w")
+        self.info_label = ctk.CTkLabel(self.window, text="点击 '解析视频' 获取视频信息", text_color="gray", anchor="w", wraplength=600, justify="left")
         self.info_label.pack(fill="x", padx=20, pady=5)
         
         # 4. 格式选择
@@ -72,7 +72,7 @@ class VideoDownloadFeature:
         
         ctk.CTkLabel(format_frame, text="分辨率:").pack(side="left", padx=(0, 10))
         
-        self.format_var = ctk.StringVar(value="best")
+        self.format_var = ctk.StringVar(value="最佳质量 (视频+音频)")
         self.format_combo = ctk.CTkComboBox(
             format_frame,
             values=["最佳质量 (视频+音频)", "仅音频 (MP3)", "自定义..."],
@@ -176,7 +176,7 @@ class VideoDownloadFeature:
         
         # 更新信息标签
         info_text = f"标题: {title}\n时长: {duration_str} | 作者: {uploader}"
-        self.info_label.configure(text=info_text, text_color="white")
+        self.info_label.configure(text=info_text, text_color="#333333")
         
         # 解析可用格式
         self.parse_formats()
@@ -212,6 +212,7 @@ class VideoDownloadFeature:
         format_options.append("自定义...")
         
         self.format_combo.configure(values=format_options)
+        self.format_var.set(format_options[0]) # 默认选中第一个
         self.formats = formats
     
     def show_parse_error(self, error_msg):

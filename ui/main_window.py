@@ -279,5 +279,5 @@ class MainWindow(ctk.CTk):
     
     def clear_completed(self):
         """清空已完成任务"""
-        self.log("🗑️ 清空已完成任务")
+        self.log("🗑️ 清空任务列表")
         self.task_panel.clear_completed()

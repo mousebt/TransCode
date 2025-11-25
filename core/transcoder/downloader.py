@@ -81,6 +81,9 @@ class VideoDownloader(BaseTranscoder):
             'progress_hooks': [progress_hook],
             'quiet': True,
             'no_warnings': True,
+            'continuedl': True,       # 显式开启断点续传
+            'retries': 10,            # 网络错误重试次数
+            'fragment_retries': 10,   # 分片下载重试次数
         }
         
         if config.get('proxy'):

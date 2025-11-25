@@ -64,7 +64,7 @@ class AudioCutFeature:
         self.create_list_section(main_container)
 
     def create_file_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=(0, 10))
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -73,11 +73,11 @@ class AudioCutFeature:
         ctk.CTkLabel(header, text="1. 选择音频文件", font=ctk.CTkFont(size=14, weight="bold")).pack(side="left")
         ctk.CTkButton(header, text="浏览...", width=80, command=self.select_file).pack(side="right")
         
-        self.file_label = ctk.CTkLabel(frame, text="未选择文件", text_color="gray")
+        self.file_label = ctk.CTkLabel(frame, text="未选择文件", text_color="gray", wraplength=600, justify="left")
         self.file_label.pack(pady=(0, 10))
 
     def create_timeline_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=(0, 10))
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -88,7 +88,7 @@ class AudioCutFeature:
         self.status_label.pack(side="right")
         
         # 波形容器
-        self.wave_container = ctk.CTkFrame(frame, fg_color="#1e1e1e", height=150)
+        self.wave_container = ctk.CTkFrame(frame, fg_color="#F8F9FA", height=150)
         self.wave_container.pack(fill="x", padx=20, pady=10)
         self.wave_container.pack_propagate(False)
         
@@ -97,7 +97,7 @@ class AudioCutFeature:
         self.timeline_canvas = ctk.CTkCanvas(
             self.wave_container, 
             height=self.canvas_height, 
-            bg="#1e1e1e", 
+            bg="#F8F9FA", 
             highlightthickness=0
         )
         self.timeline_canvas.pack(fill="both", expand=True)
@@ -112,7 +112,7 @@ class AudioCutFeature:
         self.end_time_label.pack(side="right")
 
     def create_list_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="both", expand=True, pady=10)
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -125,7 +125,7 @@ class AudioCutFeature:
         
         ctk.CTkButton(btn_box, text="重置", width=60, fg_color="#6c757d", command=self.reset_points).pack(side="left", padx=5)
         
-        self.points_list_frame = ctk.CTkScrollableFrame(frame, fg_color="#1e1e1e")
+        self.points_list_frame = ctk.CTkScrollableFrame(frame, fg_color="#F8F9FA")
         self.points_list_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         
         # 底部确认按钮
@@ -145,7 +145,7 @@ class AudioCutFeature:
         )
         if file:
             self.selected_file = file
-            self.file_label.configure(text=os.path.basename(file), text_color="white")
+            self.file_label.configure(text=os.path.basename(file), text_color="#333333")
             self.status_label.configure(text="正在生成波形...", text_color="gray")
             self.reset_points()
             

@@ -32,7 +32,7 @@ class AudioMergeFeature:
         video_frame = ctk.CTkFrame(self.window, fg_color="transparent")
         video_frame.pack(fill="x", padx=20)
         
-        self.video_label = ctk.CTkLabel(video_frame, text="未选择文件", text_color="gray", anchor="w")
+        self.video_label = ctk.CTkLabel(video_frame, text="未选择文件", text_color="gray", anchor="w", wraplength=400, justify="left")
         self.video_label.pack(side="left", fill="x", expand=True)
         
         ctk.CTkButton(video_frame, text="浏览...", width=80, command=self.select_video).pack(side="right")
@@ -43,7 +43,7 @@ class AudioMergeFeature:
         audio_frame = ctk.CTkFrame(self.window, fg_color="transparent")
         audio_frame.pack(fill="x", padx=20)
         
-        self.audio_label = ctk.CTkLabel(audio_frame, text="未选择文件", text_color="gray", anchor="w")
+        self.audio_label = ctk.CTkLabel(audio_frame, text="未选择文件", text_color="gray", anchor="w", wraplength=400, justify="left")
         self.audio_label.pack(side="left", fill="x", expand=True)
         
         ctk.CTkButton(audio_frame, text="浏览...", width=80, command=self.select_audio).pack(side="right")
@@ -65,7 +65,7 @@ class AudioMergeFeature:
         )
         if file:
             self.selected_video = file
-            self.video_label.configure(text=os.path.basename(file), text_color="white")
+            self.video_label.configure(text=os.path.basename(file), text_color="#333333")
 
     def select_audio(self):
         initial_dir = self.app.config.get("default_input_dir", "")
@@ -77,7 +77,7 @@ class AudioMergeFeature:
         )
         if file:
             self.selected_audio = file
-            self.audio_label.configure(text=os.path.basename(file), text_color="white")
+            self.audio_label.configure(text=os.path.basename(file), text_color="#333333")
 
     def confirm(self):
         if not hasattr(self, 'selected_video') or not hasattr(self, 'selected_audio'):

@@ -32,7 +32,7 @@ class SubtitleEmbedFeature:
         video_frame = ctk.CTkFrame(self.window, fg_color="transparent")
         video_frame.pack(fill="x", padx=20)
         
-        self.video_label = ctk.CTkLabel(video_frame, text="未选择文件", text_color="gray", anchor="w")
+        self.video_label = ctk.CTkLabel(video_frame, text="未选择文件", text_color="gray", anchor="w", wraplength=400, justify="left")
         self.video_label.pack(side="left", fill="x", expand=True)
         
         ctk.CTkButton(video_frame, text="浏览...", width=80, command=self.select_video).pack(side="right")
@@ -43,7 +43,7 @@ class SubtitleEmbedFeature:
         sub_frame = ctk.CTkFrame(self.window, fg_color="transparent")
         sub_frame.pack(fill="x", padx=20)
         
-        self.sub_label = ctk.CTkLabel(sub_frame, text="未选择文件", text_color="gray", anchor="w")
+        self.sub_label = ctk.CTkLabel(sub_frame, text="未选择文件", text_color="gray", anchor="w", wraplength=400, justify="left")
         self.sub_label.pack(side="left", fill="x", expand=True)
         
         ctk.CTkButton(sub_frame, text="浏览...", width=80, command=self.select_subtitle).pack(side="right")
@@ -97,7 +97,7 @@ class SubtitleEmbedFeature:
         )
         if file:
             self.selected_video = file
-            self.video_label.configure(text=os.path.basename(file), text_color="white")
+            self.video_label.configure(text=os.path.basename(file), text_color="#333333")
 
     def select_subtitle(self):
         initial_dir = self.app.config.get("default_input_dir", "")
@@ -109,7 +109,7 @@ class SubtitleEmbedFeature:
         )
         if file:
             self.selected_subtitle = file
-            self.sub_label.configure(text=os.path.basename(file), text_color="white")
+            self.sub_label.configure(text=os.path.basename(file), text_color="#333333")
 
     def update_position_visibility(self):
         if self.mode_var.get() == "burn":

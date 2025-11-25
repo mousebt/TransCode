@@ -171,7 +171,8 @@ class TaskPanel(ctk.CTkFrame):
             config,
             description,
             task_id=task_id,  # 传递 task_id 以便后续关联
-            on_delete=self.remove_task_item
+            on_delete=self.remove_task_item,
+            output_path=output_path  # 传递输出路径
         )
         task_item.grid(sticky="ew", pady=5)
         
@@ -234,11 +235,12 @@ class TaskPanel(ctk.CTkFrame):
         return path
     
     def clear_completed(self):
-        """清空已完成任务"""
+        """清空任务列表"""
+        # 复制列表进行遍历，因为 remove_task_item 会修改 self.task_items
         for task_item in self.task_items[:]:
-            if task_item.is_completed():
+            if task_item.status != "running":
                 task_item.destroy()
-                self.task_items.remove(task_item)
+                self.remove_task_item(task_item)
         
         # 如果没有任务了，显示提示
         if not self.task_items:

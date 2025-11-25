@@ -14,12 +14,12 @@ class OperationPanel(ctk.CTkFrame):
         self.main_window = main_window
         self.pack_propagate(False) # 固定宽度
         
-        # 分类数据
+        # 分类数据 - 统一使用柔和的蓝灰色配色
         self.categories = {
             "🎥 视频处理": {
                 "expanded": True,
-                "color": "#FF6B6B",
-                "light_color": "#FFF0F0",
+                "color": "#5B9BD5",
+                "light_color": "#E8F1F8",
                 "operations": [
                     ("单视频转码", "单视频转码"),
                     ("批量转码", "批量转码"),
@@ -33,16 +33,16 @@ class OperationPanel(ctk.CTkFrame):
             },
             "⚡ 视频下载": {
                 "expanded": False,
-                "color": "#4ECDC4",
-                "light_color": "#E0F7FA",
+                "color": "#5B9BD5",
+                "light_color": "#E8F1F8",
                 "operations": [
                     ("视频下载", "视频下载"),
                 ]
             },
             "🎧 音频处理": {
                 "expanded": False,
-                "color": "#A78BFA",
-                "light_color": "#F3E5F5",
+                "color": "#5B9BD5",
+                "light_color": "#E8F1F8",
                 "operations": [
                     ("音频提取", "音频提取"),
                     ("音频合并", "音频合并"),
@@ -53,8 +53,8 @@ class OperationPanel(ctk.CTkFrame):
             },
             "🖼️ 图片工具": {
                 "expanded": False,
-                "color": "#FFA94D",
-                "light_color": "#FFF3E0",
+                "color": "#5B9BD5",
+                "light_color": "#E8F1F8",
                 "operations": [
                     ("视频转GIF", "视频转GIF"),
                     ("视频截图", "视频截图"),
@@ -63,8 +63,8 @@ class OperationPanel(ctk.CTkFrame):
             },
             "✒️ 字幕工具": {
                 "expanded": False,
-                "color": "#FFD93D",
-                "light_color": "#FFFDE7",
+                "color": "#5B9BD5",
+                "light_color": "#E8F1F8",
                 "operations": [
                     ("AI字幕生成", "AI字幕生成"),
                     ("字幕烧录", "字幕烧录"),

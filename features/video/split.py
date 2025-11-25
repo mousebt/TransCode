@@ -51,7 +51,7 @@ class SplitFeature:
         left_panel = ctk.CTkFrame(main_container, fg_color="transparent")
         left_panel.pack(side="left", fill="both", expand=True, padx=(0, 10))
         
-        right_panel = ctk.CTkFrame(main_container, fg_color="#1e1e1e", width=320)
+        right_panel = ctk.CTkFrame(main_container, fg_color="#F8F9FA", width=320)
         right_panel.pack(side="right", fill="y")
         right_panel.pack_propagate(False)
         
@@ -71,7 +71,7 @@ class SplitFeature:
         # 预览区域
         ctk.CTkLabel(right_panel, text="视频预览", font=ctk.CTkFont(size=14, weight="bold")).pack(pady=10)
         
-        self.preview_label = ctk.CTkLabel(right_panel, text="点击时间轴预览", width=300, height=169, fg_color="black")
+        self.preview_label = ctk.CTkLabel(right_panel, text="点击时间轴预览", width=300, height=169, fg_color="#E8E8E8", text_color="#666666")
         self.preview_label.pack(padx=10, pady=10)
         
         self.preview_time_label = ctk.CTkLabel(right_panel, text="00:00:00", font=ctk.CTkFont(size=12))
@@ -95,7 +95,7 @@ class SplitFeature:
         ctk.CTkButton(btn_frame, text="取消", width=100, height=40, fg_color="#6c757d", hover_color="#5a6268", command=self.window.destroy).pack(side="right", padx=10)
 
     def create_file_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=(0, 10))
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -113,7 +113,7 @@ class SplitFeature:
         self.file_info_label.pack(pady=(0, 10))
 
     def create_timeline_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=5)
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -128,7 +128,7 @@ class SplitFeature:
         self.timeline_canvas = ctk.CTkCanvas(
             frame, 
             height=self.canvas_height, 
-            bg="#1e1e1e", 
+            bg="#F8F9FA", 
             highlightthickness=0
         )
         self.timeline_canvas.pack(fill="x", padx=20, pady=10)
@@ -143,7 +143,7 @@ class SplitFeature:
         self.end_time_label.pack(side="right")
 
     def create_points_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="both", expand=True, pady=10)
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -152,7 +152,7 @@ class SplitFeature:
         ctk.CTkLabel(header, text="3. 已选片段", font=ctk.CTkFont(size=14, weight="bold")).pack(side="left")
         ctk.CTkButton(header, text="重置", width=60, fg_color="#dc3545", hover_color="#c82333", command=self.reset_points).pack(side="right")
         
-        self.points_list_frame = ctk.CTkScrollableFrame(frame, fg_color="#1e1e1e")
+        self.points_list_frame = ctk.CTkScrollableFrame(frame, fg_color="#F8F9FA")
         self.points_list_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         
         self.update_points_list()
@@ -203,7 +203,7 @@ class SplitFeature:
         width = self.timeline_canvas.winfo_width()
         
         # 背景
-        self.timeline_canvas.create_rectangle(0, 0, width, self.canvas_height, fill="#1e1e1e", outline="")
+        self.timeline_canvas.create_rectangle(0, 0, width, self.canvas_height, fill="#F8F9FA", outline="")
         
         # 绘制已完成的片段 (成对的 start-end)
         for i in range(0, len(self.split_points), 2):

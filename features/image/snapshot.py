@@ -42,7 +42,7 @@ class VideoSnapshotFeature:
         left_panel = ctk.CTkFrame(main_container, fg_color="transparent")
         left_panel.pack(side="left", fill="both", expand=True, padx=(0, 10))
         
-        right_panel = ctk.CTkFrame(main_container, fg_color="#1e1e1e", width=320)
+        right_panel = ctk.CTkFrame(main_container, fg_color="#F8F9FA", width=320)
         right_panel.pack(side="right", fill="y")
         right_panel.pack_propagate(False)
         
@@ -59,7 +59,7 @@ class VideoSnapshotFeature:
         # 预览区域
         ctk.CTkLabel(right_panel, text="视频预览", font=ctk.CTkFont(size=14, weight="bold")).pack(pady=10)
         
-        self.preview_label = ctk.CTkLabel(right_panel, text="请先选择文件", width=300, height=169, fg_color="black")
+        self.preview_label = ctk.CTkLabel(right_panel, text="请先选择文件", width=300, height=169, fg_color="#E8E8E8", text_color="#666666")
         self.preview_label.pack(padx=10, pady=10)
         
         self.preview_time_label = ctk.CTkLabel(right_panel, text="00:00:00", font=ctk.CTkFont(size=12))
@@ -79,7 +79,7 @@ class VideoSnapshotFeature:
         ctk.CTkButton(btn_frame, text="取消", width=100, height=40, fg_color="#6c757d", hover_color="#5a6268", command=self.window.destroy).pack(side="right", padx=10)
 
     def create_file_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=(0, 10))
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -92,7 +92,7 @@ class VideoSnapshotFeature:
         self.file_info_label.pack(pady=(0, 10))
 
     def create_settings_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=10)
         
         ctk.CTkLabel(frame, text="2. 截图设置", font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=10, pady=10)

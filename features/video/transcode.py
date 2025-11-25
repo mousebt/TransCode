@@ -60,7 +60,7 @@ class TranscodeFeature:
 
     def create_file_section(self, parent):
         """创建文件选择区域"""
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=(0, 10))
         
         header = ctk.CTkFrame(frame, fg_color="transparent")
@@ -70,7 +70,7 @@ class TranscodeFeature:
         ctk.CTkButton(header, text="浏览文件...", width=100, command=self.select_files).pack(side="right")
         
         # 文件列表显示
-        self.file_list_frame = ctk.CTkFrame(frame, fg_color="#1e1e1e")
+        self.file_list_frame = ctk.CTkFrame(frame, fg_color="#F8F9FA")
         self.file_list_frame.pack(fill="x", padx=10, pady=(0, 10))
         
         self.file_info_label = ctk.CTkLabel(self.file_list_frame, text="未选择文件", text_color="gray")
@@ -78,7 +78,7 @@ class TranscodeFeature:
 
     def create_preset_section(self, parent):
         """创建预设选择区域"""
-        frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         frame.pack(fill="x", pady=(0, 10))
         
         ctk.CTkLabel(frame, text="2. 选择预设方案", font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=10, pady=10)
@@ -105,7 +105,7 @@ class TranscodeFeature:
 
     def create_custom_settings_section(self, parent):
         """创建自定义设置区域"""
-        self.custom_frame = ctk.CTkFrame(parent, fg_color="#2b2b2b")
+        self.custom_frame = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=10)
         self.custom_frame.pack(fill="x", pady=(0, 10))
         
         # 标题栏

@@ -59,7 +59,27 @@ class SubtitleTranscoder(BaseTranscoder):
                 force_style = ":force_style='" + ",".join(style_opts) + "'"
             
             cmd.extend(['-vf', f"subtitles='{sub_path_escaped}'{force_style}"])
-            cmd.extend(['-c:v', 'h264_nvenc', '-preset', 'p4', '-c:a', 'copy'])
+            
+            # Smart encode settings: try to match source codec and quality
+            info = await self.get_video_info(input_path)
+            codec_name = info.get('codec_name', 'h264')
+            pix_fmt = info.get('pix_fmt', 'yuv420p')
+            
+            encoder = 'h264_nvenc'
+            encoder_opts = ['-preset', 'p4', '-cq', '19'] # High quality (lower is better)
+            
+            if codec_name == 'hevc':
+                encoder = 'hevc_nvenc'
+                # If source is 10-bit (e.g. yuv420p10le), try to keep it for HDR
+                if '10' in pix_fmt:
+                    encoder_opts.extend(['-pix_fmt', 'p010le'])
+            else:
+                # Force 8-bit for H.264 to avoid compatibility issues
+                encoder_opts.extend(['-pix_fmt', 'yuv420p'])
+            
+            cmd.extend(['-c:v', encoder])
+            cmd.extend(encoder_opts)
+            cmd.extend(['-c:a', 'copy'])
         else:
             # Softcode (mux)
             cmd.extend(['-i', subtitle_path])

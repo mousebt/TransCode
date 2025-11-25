@@ -32,7 +32,7 @@ class SubtitleExtractFeature:
         file_frame = ctk.CTkFrame(self.window, fg_color="transparent")
         file_frame.pack(fill="x", padx=20)
         
-        self.file_label = ctk.CTkLabel(file_frame, text="未选择文件", text_color="gray", anchor="w")
+        self.file_label = ctk.CTkLabel(file_frame, text="未选择文件", text_color="gray", anchor="w", wraplength=400, justify="left")
         self.file_label.pack(side="left", fill="x", expand=True)
         
         ctk.CTkButton(file_frame, text="浏览...", width=80, command=self.select_file).pack(side="right")
@@ -54,7 +54,7 @@ class SubtitleExtractFeature:
         )
         if file:
             self.selected_file = file
-            self.file_label.configure(text=os.path.basename(file), text_color="white")
+            self.file_label.configure(text=os.path.basename(file), text_color="#333333")
 
     def confirm(self):
         if not hasattr(self, 'selected_file'):
