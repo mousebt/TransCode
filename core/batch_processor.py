@@ -73,6 +73,12 @@ class BatchProcessor:
                 out_ext = f".{config.get('format', 'mp3')}"
             elif operation == "视频截图":
                 out_ext = ".jpg"
+            elif operation == "AI字幕生成":
+                # 获取用户配置的格式，默认为 srt
+                fmt = config.get('format', 'srt')
+                out_ext = f".{fmt}"
+            elif operation == "字幕提取":
+                out_ext = ".srt"
                 
             output_path = os.path.join(output_dir, f"{name}_output{out_ext}")
             self.add_task(file_path, output_path, operation, config)
@@ -191,7 +197,49 @@ class BatchProcessor:
                     output_dir,
                     task.config.get('segments', [])
                 )
-
+            elif task.operation == "视频合并":
+                # 视频合并需要 input_paths 列表，通常这需要特殊的任务结构
+                # 假设 task.config['input_paths'] 包含要合并的文件列表
+                # 或者如果是批量任务，可能需要特殊处理。
+                # 这里假设 task.config 里有 input_paths
+                input_paths = task.config.get('input_paths', [])
+                if not input_paths and task.input_path:
+                     # 如果没有列表但有单个输入，可能是误操作，或者是把单个文件当做列表的第一个
+                     input_paths = [task.input_path]
+                     
+                generator = self.transcoder.merge_videos(
+                    input_paths,
+                    task.output_path,
+                    reencode=task.config.get('reencode', False)
+                )
+            elif task.operation == "视频旋转":
+                generator = self.transcoder.rotate_video(
+                    task.input_path,
+                    task.output_path,
+                    mode=task.config.get('mode', '90_cw')
+                )
+            elif task.operation == "视频裁剪":
+                generator = self.transcoder.crop_video(
+                    task.input_path,
+                    task.output_path,
+                    x=task.config.get('x', 0),
+                    y=task.config.get('y', 0),
+                    width=task.config.get('width'),
+                    height=task.config.get('height')
+                )
+            elif task.operation == "指定大小压缩":
+                generator = self.transcoder.compress_to_size(
+                    task.input_path,
+                    task.output_path,
+                    target_size_mb=task.config.get('target_size_mb', 50)
+                )
+            elif task.operation == "视频下载":
+                # 视频下载使用 URL 作为输入
+                generator = self.transcoder.download_video(
+                    task.input_path,  # URL
+                    task.output_path,
+                    task.config
+                )
             elif task.operation == "添加水印":
                 generator = self.transcoder.add_watermark(
                     task.input_path,
@@ -229,6 +277,13 @@ class BatchProcessor:
                     task.output_path,
                     task.config.get('format', 'mp3')
                 )
+            elif task.operation in ["音频分割", "音频剪辑"]:
+                # 音频分割使用 split_media_segments_v2
+                generator = self.transcoder.split_media_segments_v2(
+                    task.input_path,
+                    task.output_path,
+                    task.config.get('segments', [])
+                )
             elif task.operation == "视频转GIF":
                 generator = self.transcoder.video_to_gif(
                     task.input_path,
@@ -257,18 +312,22 @@ class BatchProcessor:
                     task.input_path,
                     task.output_path
                 )
+            elif task.operation == "AI字幕生成":
+                generator = self.transcoder.generate_subtitles(
+                    task.input_path,
+                    task.config.get('api_key'),
+                    task.config.get('provider', 'openai'),
+                    task.config.get('base_url'),
+                    task.config.get('format', 'srt')
+                )
             elif task.operation == "嵌入字幕":
                 generator = self.transcoder.embed_subtitle(
                     task.input_path,
                     task.output_path,
-                    task.config.get('subtitle_path'),
-                    task.config.get('mode', 'burn')
-                )
-            elif task.operation == "音频分割":
-                generator = self.transcoder.split_media_segments_v2(
-                    task.input_path,
-                    task.output_path,
-                    task.config.get('segments')
+                    task.config['subtitle_path'],
+                    task.config.get('mode', 'burn'),
+                    position=task.config.get('position', 'bottom'),
+                    margin_v=task.config.get('margin_v', 20)
                 )
             else:
                 raise ValueError(f"Unknown operation: {task.operation}")
@@ -289,7 +348,27 @@ class BatchProcessor:
                         task.error_message = update['data']
                         if self.on_task_error:
                             self.on_task_error(task, update['data'])
+
                         break  # 遇到错误就停止处理
+                    elif update['type'] == 'subtitle_generated':
+                        # 保存字幕内容到文件
+                        try:
+                            content = update.get('content', '')
+                            if content is None:
+                                content = ""
+                            
+                            with open(task.output_path, 'w', encoding='utf-8') as f:
+                                f.write(str(content))
+                            
+                            if self.on_task_progress:
+                                self.on_task_progress(task, {'log': f"Subtitle saved to {task.output_path}"})
+                        except Exception as e:
+                            task.status = TaskStatus.FAILED
+                            task.error_message = f"Failed to save subtitle: {str(e)}"
+                            if self.on_task_error:
+                                self.on_task_error(task, task.error_message)
+
+                            break
                     elif update['type'] == 'complete':
                         task.status = TaskStatus.COMPLETED
                         task.progress = 100

@@ -10,7 +10,7 @@ class TaskPanel(ctk.CTkFrame):
     """任务面板类"""
     
     def __init__(self, parent, main_window):
-        super().__init__(parent, fg_color="transparent")
+        super().__init__(parent, fg_color="#FFFFFF", corner_radius=15, border_width=1, border_color="#E0E0E0")
         self.main_window = main_window
         
         self.grid_rowconfigure(0, weight=1)  # 任务队列区域可扩展
@@ -31,29 +31,33 @@ class TaskPanel(ctk.CTkFrame):
     
     def create_task_queue_section(self):
         """创建任务队列区域"""
-        section = ctk.CTkFrame(self, fg_color="#2b2b2b")
-        section.grid(row=0, column=0, sticky="nsew", pady=(0, 5))  # 缩小间距
+        section = ctk.CTkFrame(self, fg_color="transparent")
+        section.grid(row=0, column=0, sticky="nsew", pady=(10, 5), padx=10)  # 增加内边距
         section.grid_rowconfigure(1, weight=1)  # 任务列表可扩展
         section.grid_columnconfigure(0, weight=1)
         
         # 标题栏
-        header = ctk.CTkFrame(section, fg_color="#1e1e1e", height=40)
+        header = ctk.CTkFrame(section, fg_color="#F8F9FA", height=40, corner_radius=8)
         header.grid(row=0, column=0, sticky="ew")
         header.grid_propagate(False)
         header.grid_columnconfigure(0, weight=1)
         
         title = ctk.CTkLabel(
             header,
-            text="📝 任务队列",
-            font=ctk.CTkFont(size=14, weight="bold")
+            text="📑 任务队列",  # 换个图标
+            font=ctk.CTkFont(family="Microsoft YaHei UI", size=14, weight="bold"),
+            text_color="#1565C0"  # 深蓝色
         )
         title.grid(row=0, column=0, sticky="w", padx=15)
         
-        # 任务列表（可滚动，动态高度）
+        # 任务列表（可滚动，动态高度，美化滚动条）
         self.task_list_frame = ctk.CTkScrollableFrame(
             section,
-            fg_color="#2b2b2b"
+            fg_color="#FFFFFF",
+            scrollbar_button_color="#F0F0F0",
+            scrollbar_button_hover_color="#E0E0E0"
         )
+        self.task_list_frame._scrollbar.configure(width=8) # 变细
         self.task_list_frame.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
         self.task_list_frame.grid_columnconfigure(0, weight=1)
         
@@ -70,21 +74,22 @@ class TaskPanel(ctk.CTkFrame):
     
     def create_task_detail_section(self):
         """创建任务统计区域"""
-        section = ctk.CTkFrame(self, fg_color="#2b2b2b", height=80)
-        section.grid(row=1, column=0, sticky="ew", pady=(0, 5))  # 缩小间隔
+        section = ctk.CTkFrame(self, fg_color="transparent", height=80)
+        section.grid(row=1, column=0, sticky="ew", pady=(0, 5), padx=10)
         section.grid_propagate(False)
         section.grid_columnconfigure(0, weight=1)
         
         # 标题
         title = ctk.CTkLabel(
             section,
-            text="📊 任务统计",
-            font=ctk.CTkFont(size=14, weight="bold")
+            text="📈 任务统计",  # 换个图标
+            font=ctk.CTkFont(family="Microsoft YaHei UI", size=14, weight="bold"),
+            text_color="#1565C0"  # 深蓝色
         )
-        title.grid(row=0, column=0, sticky="w", padx=15, pady=(10, 5))
+        title.grid(row=0, column=0, sticky="w", padx=5, pady=(10, 5))
         
         # 统计信息
-        stats_frame = ctk.CTkFrame(section, fg_color="#1e1e1e")
+        stats_frame = ctk.CTkFrame(section, fg_color="#F8F9FA", corner_radius=8)
         stats_frame.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
         stats_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
         
@@ -97,7 +102,7 @@ class TaskPanel(ctk.CTkFrame):
         self.pending_label.grid(row=0, column=1, padx=10, pady=8)
         
         # 处理中
-        self.running_label = ctk.CTkLabel(stats_frame, text="处理中: 0", font=ctk.CTkFont(size=11), text_color="#00D9FF")  # 亮青色
+        self.running_label = ctk.CTkLabel(stats_frame, text="处理中: 0", font=ctk.CTkFont(size=11), text_color="#007BFF")  # 深蓝色
         self.running_label.grid(row=0, column=2, padx=10, pady=8)
         
         # 已完成
@@ -106,24 +111,27 @@ class TaskPanel(ctk.CTkFrame):
     
     def create_log_section(self):
         """创建日志输出区域"""
-        section = ctk.CTkFrame(self, fg_color="#2b2b2b")
-        section.grid(row=2, column=0, sticky="nsew")
+        section = ctk.CTkFrame(self, fg_color="transparent")
+        section.grid(row=2, column=0, sticky="nsew", padx=10, pady=(0, 10))
         section.grid_columnconfigure(0, weight=1)
         section.grid_rowconfigure(1, weight=1)
         
         # 标题
         title = ctk.CTkLabel(
             section,
-            text="📋 日志输出",
-            font=ctk.CTkFont(size=14, weight="bold")
+            text="📜 日志输出",  # 换个图标
+            font=ctk.CTkFont(family="Microsoft YaHei UI", size=14, weight="bold"),
+            text_color="#1565C0"  # 深蓝色
         )
-        title.grid(row=0, column=0, sticky="w", padx=15, pady=10)
+        title.grid(row=0, column=0, sticky="w", padx=5, pady=10)
         
         # 日志文本框
         self.log_textbox = ctk.CTkTextbox(
             section,
             font=ctk.CTkFont(family="Consolas", size=11),
-            fg_color="#1e1e1e"
+            fg_color="#F8F9FA",
+            text_color="#333333",
+            corner_radius=8
         )
         self.log_textbox.grid(row=1, column=0, sticky="nsew", padx=15, pady=(0, 15))
     
@@ -192,20 +200,38 @@ class TaskPanel(ctk.CTkFrame):
         
         # 根据操作类型调整输出扩展名和文件名
         if operation == "视频转GIF":
-            return os.path.join(output_dir, f"{name}.gif")
+            path = os.path.join(output_dir, f"{name}.gif")
         elif operation in ["音频提取", "音频转换"]:
             fmt = config.get('format', 'mp3')
-            return os.path.join(output_dir, f"{name}.{fmt}")
+            path = os.path.join(output_dir, f"{name}.{fmt}")
         elif operation in ["视频截图", "批量截图"]:
-            return os.path.join(output_dir, f"{name}.jpg")
+            path = os.path.join(output_dir, f"{name}.jpg")
         elif operation in ["视频分割", "音频分割"]:
             # 分割操作输出到子目录
             return os.path.join(output_dir, f"{name}_split", f"{name}_part001{ext}")
         elif operation == "图片序列转视频":
-            return os.path.join(output_dir, f"{os.path.basename(file_path)}_video.mp4")
+            path = os.path.join(output_dir, f"{os.path.basename(file_path)}_video.mp4")
+        elif operation == "AI字幕生成":
+            fmt = config.get('format', 'srt')
+            path = os.path.join(output_dir, f"{name}.{fmt}")
+        elif operation == "字幕提取":
+            path = os.path.join(output_dir, f"{name}.srt")
         else:
             # 默认：添加 _output 后缀
-            return os.path.join(output_dir, f"{name}_output{ext}")
+            # 默认：添加 _output 后缀
+            path = os.path.join(output_dir, f"{name}_output{ext}")
+            
+        # 自动重命名处理
+        if os.path.exists(path):
+            base, extension = os.path.splitext(path)
+            counter = 1
+            new_path = f"{base}_{counter}{extension}"
+            while os.path.exists(new_path):
+                counter += 1
+                new_path = f"{base}_{counter}{extension}"
+            return new_path
+            
+        return path
     
     def clear_completed(self):
         """清空已完成任务"""

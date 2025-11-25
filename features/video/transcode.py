@@ -207,8 +207,15 @@ class TranscodeFeature:
                 self.file_info_cache[f"{file_path}_full"] = info
                 
                 # 显示信息（添加码率）
-                bitrate_mbps = info['bitrate_kbps'] / 1000
-                info_text = f"{info['width']}x{info['height']} | {info['codec']} | {bitrate_mbps:.1f}Mbps | {info['duration']:.1f}s"
+                bitrate_kbps = info.get('bitrate_kbps', 0)
+                if not bitrate_kbps and 'format' in info and 'bit_rate' in info['format']:
+                     try:
+                        bitrate_kbps = int(info['format']['bit_rate']) / 1000
+                     except:
+                        bitrate_kbps = 0
+                        
+                bitrate_mbps = bitrate_kbps / 1000
+                info_text = f"{info.get('width', 'N/A')}x{info.get('height', 'N/A')} | {info.get('codec', 'N/A')} | {bitrate_mbps:.1f}Mbps | {info.get('duration', 0):.1f}s"
                 self.file_info_cache[file_path].configure(text=info_text)
         
         loop.close()

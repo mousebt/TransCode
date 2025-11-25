@@ -1,4 +1,29 @@
 {
     "language": "zh",
-    "theme": "Dark"
+    "theme": "Light",
+    "output_dir": "E:\\OUTPUT",
+    "default_input_dir": "",
+    "max_split_segments": 10,
+    "api_key": "",
+    "default_resolutions": [
+        "original",
+        "3840x2160 (4K)",
+        "2560x1440 (2K)",
+        "1920x1080 (1080p)",
+        "1280x720 (720p)",
+        "854x480 (480p)"
+    ],
+    "default_codecs": [
+        "h264_nvenc (NVIDIA H.264)",
+        "hevc_nvenc (NVIDIA H.265)",
+        "libx264 (CPU H.264)",
+        "libx265 (CPU H.265)",
+        "mpeg4"
+    ],
+    "subtitle_provider": "groq",
+    "api_key_groq": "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",
+    "base_url_groq": "https://api.groq.com/openai/v1",
+    "default_proxy": "socks5://127.0.0.1:10808",
+    "default_download_subtitle": false,
+    "default_download_playlist": false
 }

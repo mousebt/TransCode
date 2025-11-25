@@ -35,6 +35,7 @@ class SettingsDialog(ctk.CTkToplevel):
         
         self.tab_general = self.tab_view.add("常规设置")
         self.tab_transcode = self.tab_view.add("转码设置")
+        self.tab_download = self.tab_view.add("下载设置")
         self.tab_paths = self.tab_view.add("路径设置")
         self.tab_api = self.tab_view.add("API设置")
         
@@ -43,6 +44,9 @@ class SettingsDialog(ctk.CTkToplevel):
         
         # --- 转码设置 ---
         self.create_transcode_tab()
+        
+        # --- 下载设置 ---
+        self.create_download_tab()
         
         # --- 路径设置 ---
         self.create_paths_tab()
@@ -93,6 +97,46 @@ class SettingsDialog(ctk.CTkToplevel):
         self.codecs_text.grid(row=1, column=1, padx=10, pady=5, sticky="nsew")
         
         ctk.CTkLabel(frame, text="提示: 格式为 '值 (显示名称)' 或仅 '值'", text_color="gray", font=ctk.CTkFont(size=11)).grid(row=2, column=0, columnspan=2, pady=10)
+
+    def create_download_tab(self):
+        """下载设置页"""
+        frame = self.tab_download
+        frame.grid_columnconfigure(1, weight=1)
+        
+        # 代理设置
+        ctk.CTkLabel(frame, text="默认代理设置", font=ctk.CTkFont(size=14, weight="bold")).grid(row=0, column=0, columnspan=3, padx=10, pady=(20, 10), sticky="w")
+        
+        ctk.CTkLabel(frame, text="代理地址:").grid(row=1, column=0, padx=10, pady=10, sticky="w")
+        self.proxy_entry = ctk.CTkEntry(frame, placeholder_text="例如: socks5://127.0.0.1:1080")
+        self.proxy_entry.grid(row=1, column=1, padx=10, pady=10, sticky="ew")
+        
+        ctk.CTkLabel(frame, text="支持 HTTP/HTTPS/SOCKS5", text_color="gray", font=ctk.CTkFont(size=11)).grid(row=2, column=1, padx=10, sticky="w")
+        
+        # 常用代理预设
+        ctk.CTkLabel(frame, text="常用代理预设:", font=ctk.CTkFont(size=12, weight="bold")).grid(row=3, column=0, padx=10, pady=(20, 5), sticky="w")
+        
+        presets_frame = ctk.CTkFrame(frame, fg_color="transparent")
+        presets_frame.grid(row=4, column=0, columnspan=3, padx=10, pady=5, sticky="ew")
+        
+        def set_proxy(proxy_url):
+            self.proxy_entry.delete(0, "end")
+            self.proxy_entry.insert(0, proxy_url)
+        
+        ctk.CTkButton(presets_frame, text="Clash HTTP (7890)", width=150, 
+                     command=lambda: set_proxy("http://127.0.0.1:7890")).pack(side="left", padx=5, pady=5)
+        ctk.CTkButton(presets_frame, text="Clash SOCKS5 (7891)", width=150,
+                     command=lambda: set_proxy("socks5://127.0.0.1:7891")).pack(side="left", padx=5, pady=5)
+        ctk.CTkButton(presets_frame, text="V2Ray HTTP (10809)", width=150,
+                     command=lambda: set_proxy("http://127.0.0.1:10809")).pack(side="left", padx=5, pady=5)
+        
+        # 下载选项
+        ctk.CTkLabel(frame, text="默认下载选项", font=ctk.CTkFont(size=14, weight="bold")).grid(row=5, column=0, columnspan=3, padx=10, pady=(20, 10), sticky="w")
+        
+        self.default_subtitle_var = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(frame, text="默认下载字幕", variable=self.default_subtitle_var).grid(row=6, column=0, columnspan=2, padx=10, pady=5, sticky="w")
+        
+        self.default_playlist_var = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(frame, text="默认下载播放列表", variable=self.default_playlist_var).grid(row=7, column=0, columnspan=2, padx=10, pady=5, sticky="w")
 
     def create_paths_tab(self):
         """路径设置页"""
@@ -147,6 +191,11 @@ class SettingsDialog(ctk.CTkToplevel):
         
         codecs = config.get("default_codecs", [])
         self.codecs_text.insert("0.0", "\n".join(codecs))
+        
+        # 加载下载设置
+        self.proxy_entry.insert(0, config.get("default_proxy", ""))
+        self.default_subtitle_var.set(config.get("default_download_subtitle", False))
+        self.default_playlist_var.set(config.get("default_download_playlist", False))
 
     def save_settings(self):
         """保存设置"""
@@ -163,7 +212,10 @@ class SettingsDialog(ctk.CTkToplevel):
                 "output_dir": self.output_dir_entry.get(),
                 "api_key": self.api_key_entry.get(),
                 "default_resolutions": resolutions,
-                "default_codecs": codecs
+                "default_codecs": codecs,
+                "default_proxy": self.proxy_entry.get(),
+                "default_download_subtitle": self.default_subtitle_var.get(),
+                "default_download_playlist": self.default_playlist_var.get()
             }
             
             # 更新主程序配置

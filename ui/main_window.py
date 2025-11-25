@@ -17,7 +17,10 @@ class MainWindow(ctk.CTk):
     """主窗口类"""
     
     def __init__(self):
-        super().__init__()
+        super().__init__(fg_color="#F0F2F5")
+        
+        # 强制浅色模式
+        ctk.set_appearance_mode("Light")
         
         # 窗口设置
         self.title("🎬 NVENC Transcoder Pro v4.0")
@@ -218,7 +221,10 @@ class MainWindow(ctk.CTk):
                 if task_item.task_id == task.id:
                     task_item.update_progress(percent, speed, fps, time_str)
                     break
-        
+            
+            if 'log' in progress_data:
+                self.task_panel.add_log(progress_data['log'])
+                print(f"[DEBUG] {progress_data['log']}")
         self.after(0, update_ui)
     
     def on_task_complete(self, task):
